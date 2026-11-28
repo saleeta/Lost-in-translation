@@ -115,7 +115,9 @@
       const isNew = !it || it.status==='off';
       if(!it){ it = items[id] = {el:document.createElement('div'), count:0, status:'off'}; layer.append(it.el); }
       if(isNew){
-        it.el.className='stg-item loading'; it.el.innerHTML='<span class="stg-wait">'+m.label+'…</span>';
+        it.el.className='stg-item loading';
+        const wait = document.createElement('span'); wait.className = 'stg-wait'; wait.textContent = m.label + '…';   // label may come from user text: text only
+        it.el.replaceChildren(wait);
         const fp0 = footprint({cm:m.cm, aspect:1}, count);
         const surf = surface();
         Object.assign(it.el.style,{left:(from?.x ?? 50)-fp0.w/2+'%', top:surf.y-fp0.h+'%', width:fp0.w+'%', height:fp0.h+'%'});

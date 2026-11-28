@@ -4,9 +4,10 @@ Writes assets/cast/<character>/<expression>.svg and assets/de-a2-l1/*.svg; skips
 """
 import json, os, sys, time, re, urllib.request
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-env = dict(l.strip().split("=", 1) for l in open(os.path.join(ROOT, ".env"), encoding="utf-8") if "=" in l)
-KEY, BASE, MODEL = env["F13_API_KEY"], env["F13_BASE_URL"].rstrip("/"), env.get("F13_MODEL", "espresso")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import ROOT, load_env, safe_base_url, safe_path
+env = load_env()
+KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
 
 # One fixed pose + exact colors per character keeps the six drawings looking like the same person.
 CAST = {
@@ -40,14 +41,14 @@ def call(prompt):
         return json.load(r)["choices"][0]["message"]["content"]
 
 def gen(rel, prompt):
-    path = os.path.join(ROOT, rel)
+    path = safe_path(rel)
     if os.path.exists(path):
         print("skip", rel); return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for attempt in range(5):
         try:
             t = time.time(); svg = call(prompt)
-            open(path, "w", encoding="utf-8").write(svg)
+            with open(path, "w", encoding="utf-8") as f: f.write(svg)
             labels = list(dict.fromkeys(re.findall(r"<!--(.*?)-->", svg)))
             print(f"ok   {rel:38s} {time.time()-t:5.1f}s  {labels[:10]}"); return
         except Exception as e:

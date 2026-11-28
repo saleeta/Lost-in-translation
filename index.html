@@ -202,6 +202,7 @@
 </div>
 <div id="tip"></div>
 
+<script src="js/dom.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const stage = $('#stage'), backdrop = $('#backdrop'), narr = $('#narr');
@@ -221,7 +222,7 @@ const STYLES = {
   neon:      {label:'Neon', prompt:'neon lit', filter:'saturate(2.2) contrast(1.25) drop-shadow(0 0 5px #ff3df5aa)',
     bg:'radial-gradient(ellipse at center,#2a0f3d 0%,#12081f 65%,#050208 100%)'},
 };
-const SWATCH = `<svg viewBox="0 0 60 44"><path d="M2 40 L18 14 L28 26 L38 8 L58 40Z" fill="#6b8f4e"/><circle cx="48" cy="10" r="6" fill="#e8b84a"/><path d="M2 40 L58 40 L58 44 L2 44Z" fill="#7a5a38"/><rect x="24" y="28" width="9" height="12" fill="#b0503a"/></svg>`;
+const SWATCH = SafeDOM.html`<svg viewBox="0 0 60 44"><path d="M2 40 L18 14 L28 26 L38 8 L58 40Z" fill="#6b8f4e"/><circle cx="48" cy="10" r="6" fill="#e8b84a"/><path d="M2 40 L58 40 L58 44 L2 44Z" fill="#7a5a38"/><rect x="24" y="28" width="9" height="12" fill="#b0503a"/></svg>`;
 
 /* ================= world truths (kept in this browser only) ================= */
 const EXAMPLE = {name:'The Ashen Crown', era:'medieval', region:'a frost-bitten northern kingdom of fjords and pine forests',
@@ -246,7 +247,7 @@ function renderTruths(){
   if(!world) return;
   const chips = [['era',world.era],['place',world.region],['style',STYLES[world.style]?.label],['tone',world.tone],
     ['party',party().map(p=>p.name).join(', ')],['rules',world.truths]];
-  chips.filter(c=>c[1]).forEach(([k,v])=>{ const c=document.createElement('span'); c.className='chip'; c.innerHTML=`<i>${k}</i>`; c.append(v); t.append(c); });
+  chips.filter(c=>c[1]).forEach(([k,v])=>{ const c=document.createElement('span'); c.className='chip'; c.append(SafeDOM.el('i','',k), v); t.append(c); });
   $('#campaignName').textContent = world.name || 'the GM speaks, the world draws itself';
 }
 
@@ -327,9 +328,9 @@ function clauses(text){
 /* ================= turns ================= */
 let turn = 1, mode = 'detail', turnEntry = null, turnHasBackdrop = false, committed = 0;
 const HINTS = {
-  detail:'Describe what the party sees. Every sentence becomes a new thing on the scene. Place things with <i>left, right, far, above, in front</i>.',
-  travel:'Describe where the party goes. The first sentence becomes the new place; the party comes along, everything else is cleared.',
-  twist:'Something happens! The first thing you describe bursts onto the scene, big and glowing.',
+  detail:SafeDOM.html`Describe what the party sees. Every sentence becomes a new thing on the scene. Place things with <i>left, right, far, above, in front</i>.`,
+  travel:SafeDOM.html`Describe where the party goes. The first sentence becomes the new place; the party comes along, everything else is cleared.`,
+  twist:SafeDOM.html`Something happens! The first thing you describe bursts onto the scene, big and glowing.`,
 };
 const PLACEHOLDERS = {
   detail:'An old stone well stands in the center. A raven watches from the far left…',
@@ -339,7 +340,7 @@ const PLACEHOLDERS = {
 function setMode(m){
   mode = m;
   document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on', b.dataset.mode===m));
-  $('#modeHint').innerHTML = HINTS[m]; narr.placeholder = PLACEHOLDERS[m];
+  SafeDOM.setHTML($('#modeHint'), HINTS[m]); narr.placeholder = PLACEHOLDERS[m];
 }
 function logEntry(kind, title){
   const e = document.createElement('div'); e.className = 'entry '+kind;
@@ -479,7 +480,7 @@ function buildStyleOpts(){
   const box = $('#styleOpts'); box.replaceChildren();
   Object.entries(STYLES).forEach(([k,s])=>{
     const b = document.createElement('button'); b.type='button'; b.className='style-opt'+(k===chosenStyle?' on':'');
-    b.innerHTML = `<div class="sw" style="background:${s.bg}">${SWATCH}</div><span>${s.label}</span>`;
+    SafeDOM.setHTML(b, SafeDOM.html`<div class="sw" style="background:${s.bg}">${SWATCH}</div><span>${s.label}</span>`);
     b.querySelector('svg').style.filter = s.filter;
     b.onclick = ()=>{ chosenStyle = k; buildStyleOpts(); };
     box.append(b);

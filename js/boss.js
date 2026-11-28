@@ -5,8 +5,9 @@
    Win: +2 hearts, back to the quest. Lose: a short targeted practice round, then retry or continue (never trapped). */
 (function(){
   const $ = s => document.querySelector(s);
-  const el = (tag, cls, html) => { const e = document.createElement(tag); if(cls) e.className = cls; if(html!=null) e.innerHTML = html; return e; };
-  const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // all markup goes through SafeDOM: html`` escapes every interpolated value, el() sets plain text unless given html``
+  const { html, setHTML, el } = SafeDOM;
+  const esc = s => html`${s}`;   // escaped text that can be placed inside html``
   const wait = ms => new Promise(r=>setTimeout(r, ms));
   const SKILL_LABEL = {grammar:'grammar', listening:'listening', speaking:'speaking', vocab:'vocabulary'};
   const ORDER = ['rush','ausverkauft','receipt'];
@@ -40,7 +41,7 @@
     }
   }
   function showReceipt(){
-    const r = el('div','receipt', `<h4>BÄCKEREI KRÜGER</h4>
+    const r = el('div','receipt', html`<h4>BÄCKEREI KRÜGER</h4>
       <div class="r"><span>3× Brötchen</span><span>1,80</span></div>
       <div class="r"><span>1× Kaffee</span><span>2,40</span></div>
       <div class="r"><span>2× Sesambrötchen</span><span>1,60</span></div>
@@ -56,8 +57,8 @@
   const STUCK_SECONDS = 7;    // no input for this long while answering = "stuck in ähm" = punch
 
   function bar(shields, hits){
-    $('#shields').innerHTML = [0,1,2].map(i=>`<span class="${i>=shields?'broken':''}">🥨</span>`).join('');
-    $('#mut').innerHTML = 'Treffer ' + [0,1,2].map(i=>`<span class="${i<hits?'hit':''}">${i<hits?'💥':'⚪'}</span>`).join('');
+    setHTML($('#shields'), html`${[0,1,2].map(i=>html`<span class="${i>=shields?'broken':''}">🥨</span>`)}`);
+    setHTML($('#mut'), html`Treffer ${[0,1,2].map(i=>html`<span class="${i<hits?'hit':''}">${i<hits?'💥':'⚪'}</span>`)}`);
   }
   function timerStart(seconds, onEnd){
     const t = $('#timer'); t.getAnimations().forEach(a=>a.cancel());
@@ -66,11 +67,11 @@
   }
   function timerStop(a){ a?.cancel(); $('#timer').style.width = '0'; }
   async function titleCard(title, sub){
-    const t = $('#titlecard'); t.innerHTML = `<div><div class="k">⚔ BOSS ⚔</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>`;
+    const t = $('#titlecard'); setHTML(t, html`<div><div class="k">⚔ BOSS ⚔</div><h1>${title}</h1><p>${sub}</p></div>`);
     t.classList.add('show'); await wait(2600); t.classList.remove('show');
   }
   async function banner(title, blurb){
-    const b = el('div','phasebanner', `<b>${esc(title)}</b><span>${esc(blurb)}</span>`); $('#stage').append(b);
+    const b = el('div','phasebanner', html`<b>${title}</b><span>${blurb}</span>`); $('#stage').append(b);
     await wait(2000); b.remove();
   }
 
@@ -129,7 +130,7 @@
     await wait(500);
   }
   async function koScreen(){
-    const k = el('div','ko', `<div><div class="ko-big">K.O.</div><h2>Du bist ausgeknockt!</h2>
+    const k = el('div','ko', html`<div><div class="ko-big">K.O.</div><h2>Du bist ausgeknockt!</h2>
       <p>Drei Treffer. Frau Krüger ist die Meisterin der Endungen.</p><button class="primary" id="koBtn">Weiter</button></div>`);
     document.body.append(k);
     await new Promise(res=>{ k.querySelector('#koBtn').onclick = res; });
@@ -143,7 +144,7 @@
     music.start();
     await titleCard(B.title, sub);
     document.body.classList.add('boss-mode');
-    o.setCurQuest?.(null); $('#curquest').innerHTML = `<small>Boss</small>${esc(B.title)}`;
+    o.setCurQuest?.(null); setHTML($('#curquest'), html`<small>Boss</small>${B.title}`);
     let shields = 3, hits = 0; bar(shields, hits); blood(0);
     const say = async (who, text)=>{ music.duck(true); await contract.showLine(who, text); music.duck(false); };
     for(const n of B.intro){ if(n.enter) await contract.enter(n.who); await say(n.who, n.text); }
@@ -248,11 +249,11 @@
         return {p, q: s.sentence ? s.sentence : s.prompt, opts: [right, wrong].sort(()=>Math.random()-.5)};
       });
       const m = $('#modal');
-      m.innerHTML = `<div class="kicker">Kurz üben</div><h1>Quick practice</h1>
+      setHTML(m, html`<div class="kicker">Kurz üben</div><h1>Quick practice</h1>
         <p class="lead">Frau Krüger won this round. Here's what tripped you up. Get these right, then try again or go back to your quest.</p>
-        <div class="merken">${list.map((p,i)=>`<div><b>${esc(lesson.points[p]?.title||p)}</b>${esc(lesson.points[p]?.rule||'')}
-          ${drills[i] ? `<div style="margin-top:8px"><i>${esc(drills[i].q)}</i><div class="choices" style="margin-top:6px" data-i="${i}">${drills[i].opts.map(o=>`<button data-ok="${o.ok?1:0}">${esc(o.t)}</button>`).join('')}</div></div>` : ''}</div>`).join('') || '<div>Take a breath and have another go.</div>'}</div>
-        <div class="row"><button class="primary" id="fightAgain">Nochmal kämpfen</button><button id="backQuest">Zurück zur Quest</button></div>`;
+        <div class="merken">${list.length ? list.map((p,i)=>html`<div><b>${lesson.points[p]?.title||p}</b>${lesson.points[p]?.rule||''}
+          ${drills[i] ? html`<div style="margin-top:8px"><i>${drills[i].q}</i><div class="choices" style="margin-top:6px" data-i="${i}">${drills[i].opts.map(o=>html`<button data-ok="${o.ok?1:0}">${o.t}</button>`)}</div></div>` : ''}</div>`) : html`<div>Take a breath and have another go.</div>`}</div>
+        <div class="row"><button class="primary" id="fightAgain">Nochmal kämpfen</button><button id="backQuest">Zurück zur Quest</button></div>`);
       m.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{
         const ok = b.dataset.ok==='1'; b.classList.add(ok?'right':'wrong');
         if(ok) b.parentElement.querySelectorAll('button').forEach(x=>x.disabled = true);

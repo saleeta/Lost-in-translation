@@ -5,8 +5,9 @@
 (function(){
   const L = window.LESSON_DE_A2_BAKERY;
   const $ = s => document.querySelector(s);
-  const el = (tag, cls, html) => { const e = document.createElement(tag); if(cls) e.className = cls; if(html!=null) e.innerHTML = html; return e; };
-  const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // all markup goes through SafeDOM: html`` escapes every interpolated value, el() sets plain text unless given html``
+  const { html, setHTML, el } = SafeDOM;
+  const esc = s => html`${s}`;   // escaped text that can be placed inside html``
   const wait = ms => new Promise(r=>setTimeout(r, ms));
   const shuffle = a => { a = [...a]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   const SKILL_LABEL = {grammar:'Grammatik', listening:'Hören', speaking:'Sprechen', vocab:'Wortschatz'};
@@ -42,7 +43,7 @@
     }
   }
   function renderXp(gain){
-    const x = $('#xp'); x.innerHTML = `${run.xp}<small>XP</small>`;
+    const x = $('#xp'); setHTML(x, html`${run.xp}<small>XP</small>`);
     if(gain){ const f = el('span','float','+'+gain); x.append(f); setTimeout(()=>f.remove(), 1200); }
     const c = $('#combo'); c.textContent = `×${run.combo} Combo`; c.classList.toggle('show', run.combo >= 2);
   }
@@ -51,8 +52,8 @@
     L.quests.forEach((q,i)=>{
       const done = run.questsDone[q.id], active = curQuest===q;
       const li = el('li', done ? 'done' : active ? 'active' : '');
-      li.innerHTML = `<span class="ic">${done?'✓':i+1}</span><div><div class="t">${esc(q.title)}</div><div class="g">${esc(q.goal)}</div>
-        <div class="sk">${q.skills.map(s=>`<span class="dot" title="${SKILL_LABEL[s]}" style="background:${SKILL_COLOR[s]}"></span>`).join('')}</div></div>`;
+      setHTML(li, html`<span class="ic">${done?'✓':i+1}</span><div><div class="t">${q.title}</div><div class="g">${q.goal}</div>
+        <div class="sk">${q.skills.map(s=>html`<span class="dot" title="${SKILL_LABEL[s]}" style="background:${SKILL_COLOR[s]}"></span>`)}</div></div>`);
       ul.append(li);
     });
   }
@@ -60,12 +61,12 @@
     const m = Scoring.mastery(run), box = $('#skills'); box.replaceChildren();
     Scoring.SKILLS.forEach(k=>{
       if(m[k]==null) return;
-      const d = el('div','skill', `<div class="row"><span>${SKILL_LABEL[k]}</span><small>${m[k]}%</small></div><div class="bar"><i style="background:${SKILL_COLOR[k]}"></i></div>`);
+      const d = el('div','skill', html`<div class="row"><span>${SKILL_LABEL[k]}</span><small>${m[k]}%</small></div><div class="bar"><i style="background:${SKILL_COLOR[k]}"></i></div>`);
       box.append(d); requestAnimationFrame(()=>d.querySelector('i').style.width = m[k]+'%');
     });
   }
   function hud(anim, gain){ renderHearts(anim); renderXp(gain); renderSkills(); renderQuests(); }
-  function setCurQuest(q){ curQuest = q; $('#curquest').innerHTML = q ? `<small>Quest ${L.quests.indexOf(q)+1} / ${L.quests.length}</small>${esc(q.title)}` : `<small>Lektion</small>${esc(L.title)}`; renderQuests(); }
+  function setCurQuest(q){ curQuest = q; setHTML($('#curquest'), q ? html`<small>Quest ${L.quests.indexOf(q)+1} / ${L.quests.length}</small>${q.title}` : html`<small>Lektion</small>${L.title}`); renderQuests(); }
   function toast(t){ const d = el('div','toast',t); document.body.append(d); setTimeout(()=>d.remove(), 2500); }
 
   /* ---------- task panel: one step ---------- */
@@ -83,12 +84,12 @@
       if(finished) return;
 
       panel.replaceChildren();
-      panel.append(el('p','prompt', esc(step.prompt)));
+      panel.append(el('p','prompt', step.prompt));
       const meta = el('div','meta'); (step.skills||[]).forEach(s=>meta.append(el('span','skill-chip', SKILL_LABEL[s]))); meta.querySelectorAll('.skill-chip').forEach((c,i)=>{ c.style.color = c.style.borderColor = SKILL_COLOR[step.skills[i]]; });
       panel.append(meta);
       const body = el('div'); panel.append(body);
       const fb = el('div','feedback'); panel.append(fb);
-      if(step.type==='note'){ const n = step.note || L.quests[0].steps[0].note; body.append(el('div','note', `<b>Zettel von ${esc(n.from)}</b>${esc(n.text)}`)); }
+      if(step.type==='note'){ const n = step.note || L.quests[0].steps[0].note; body.append(el('div','note', html`<b>Zettel von ${n.from}</b>${n.text}`)); }
       if(step.npc?.some(n=>n.hide)){
         const lb = el('div','listenbar');
         const again = el('button','', '🔊 Nochmal hören'); again.onclick = async ()=>{ again.disabled = true; await speakNpc(); again.disabled = false; };
@@ -97,7 +98,7 @@
 
       const showFeedback = (ok, text, hint) => {
         fb.className = 'feedback show ' + (ok ? 'good' : 'bad');
-        fb.innerHTML = esc(text) + (hint ? `<span class="hint">Tipp: <b>${esc(hint)}</b></span>` : '');
+        setHTML(fb, html`${text}${hint ? html`<span class="hint">Tipp: <b>${hint}</b></span>` : ''}`);
       };
 
       async function onWrong(given, fbText, point, kind='wrong'){
@@ -124,10 +125,10 @@
 
       /* --- choice-like steps --- */
       if(['note','choice','listen','gap'].includes(step.type)){
-        if(step.type==='gap') body.append(el('div','gapline', esc(step.sentence).replace('___','<span class="blank">?</span>')));
+        if(step.type==='gap'){ const [pre, post=''] = step.sentence.split('___'); body.append(el('div','gapline', html`${pre}<span class="blank">?</span>${post}`)); }
         const box = el('div','choices'); body.append(box);
         shuffle(step.choices).forEach(c=>{
-          const b = el('button','', esc(c.t)); box.append(b);
+          const b = el('button','', c.t); box.append(b);
           b.onclick = async ()=>{
             box.querySelectorAll('button').forEach(x=>x.disabled = true);
             const filled = step.sentence ? step.sentence.replace('___', c.t) : c.t;
@@ -148,8 +149,8 @@
       if(step.type==='tiles'){
         const words = step.answer.split(' '), ans = el('div','tiles-answer'), bank = el('div','tiles-bank');
         const tiles = shuffle([...words, ...(step.extra||[])]).map(w=>{
-          const t = el('button','tile', esc(w)); t.dataset.w = w;
-          t.onclick = ()=>{ if(t.classList.contains('used')) return; t.classList.add('used'); const p = el('button','tile', esc(w)); p.onclick = ()=>{ p.remove(); t.classList.remove('used'); }; p.dataset.w = w; ans.append(p); };
+          const t = el('button','tile', w); t.dataset.w = w;
+          t.onclick = ()=>{ if(t.classList.contains('used')) return; t.classList.add('used'); const p = el('button','tile', w); p.onclick = ()=>{ p.remove(); t.classList.remove('used'); }; p.dataset.w = w; ans.append(p); };
           return t;
         });
         bank.append(...tiles);
@@ -258,17 +259,17 @@
   }
 
   /* ---------- overlays ---------- */
-  function overlay(html){ $('#modal').innerHTML = html; $('#overlay').classList.add('show'); return $('#modal'); }
+  function overlay(markup){ setHTML($('#modal'), markup); $('#overlay').classList.add('show'); return $('#modal'); }
   function closeOverlay(){ $('#overlay').classList.remove('show'); }
 
   function startScreen(){
     const best = load();
-    const m = overlay(`
+    const m = overlay(html`
       <div class="kicker">Deutsch · ${L.level} · Goethe-Zertifikat · Level 1</div>
-      <h1>${esc(L.title)}</h1>
+      <h1>${L.title}</h1>
       <p class="lead">Your flatmate Jonas needs breakfast. Go to Frau Krüger's bakery, order everything on his list, and survive her grammar. Five quests, five hearts.</p>
-      <div class="qlist">${L.quests.map((q,i)=>`<div>${i+1}. ${esc(q.title)}<small>${q.skills.map(s=>SKILL_LABEL[s]).join(' · ')}</small></div>`).join('')}</div>
-      ${best ? `<p class="lead" style="margin-top:14px">Best so far: ${'★'.repeat(best.bestStars)}${'☆'.repeat(3-best.bestStars)} · ${best.bestXp} XP</p>` : ''}
+      <div class="qlist">${L.quests.map((q,i)=>html`<div>${i+1}. ${q.title}<small>${q.skills.map(s=>SKILL_LABEL[s]).join(' · ')}</small></div>`)}</div>
+      ${best ? html`<p class="lead" style="margin-top:14px">Best so far: ${'★'.repeat(best.bestStars)}${'☆'.repeat(3-best.bestStars)} · ${best.bestXp} XP</p>` : ''}
       <p class="lead" style="margin-top:14px">🔊 Voice: <b>${{gradium:'Gradium (natural German voices + speech input)', browser:'your browser\'s German voice', text:'text only (no German voice found)'}[Voice.mode()]}</b></p>
       <div class="row"><button class="primary" id="goBtn">Los geht's!</button></div>`);
     m.querySelector('#goBtn').onclick = ()=>{ closeOverlay(); playLesson(); };
@@ -280,16 +281,16 @@
     const save = { bestStars: Math.max(stars, prev?.bestStars||0), bestXp: Math.max(run.xp, prev?.bestXp||0),
                    last: {stars, xp:run.xp, accuracy:acc, mastery, date:new Date().toISOString()} };
     store(save);
-    const m = overlay(`
+    const m = overlay(html`
       <div class="kicker">Lektion geschafft</div>
-      <h1>${esc(L.title)}</h1>
+      <h1>${L.title}</h1>
       <div class="stars"><span>★</span><span>★</span><span>★</span></div>
       <div class="stats"><div><b>${run.xp}</b><small>XP</small></div><div><b>${acc}%</b><small>first try</small></div><div><b>${run.bestCombo}</b><small>best combo</small></div><div><b>${run.bossWins}/${run.bossWins+run.bossLosses}</b><small>boss fights won</small></div></div>
       <p class="lead" style="margin-top:10px">Best result: ${'★'.repeat(save.bestStars)}${'☆'.repeat(3-save.bestStars)} · ${save.bestXp} XP</p>
-      <h2>Skills</h2><div class="skills">${Scoring.SKILLS.filter(k=>mastery[k]!=null).map(k=>`<div class="skill"><div class="row"><span>${SKILL_LABEL[k]}</span><small>${mastery[k]}%</small></div><div class="bar"><i style="background:${SKILL_COLOR[k]};width:${mastery[k]}%"></i></div></div>`).join('')}</div>
+      <h2>Skills</h2><div class="skills">${Scoring.SKILLS.filter(k=>mastery[k]!=null).map(k=>html`<div class="skill"><div class="row"><span>${SKILL_LABEL[k]}</span><small>${mastery[k]}%</small></div><div class="bar"><i style="background:${SKILL_COLOR[k]};width:${mastery[k]}%"></i></div></div>`)}</div>
       <h2>Merken</h2>
-      <div class="merken">${run.review.length ? run.review.map(p=>`<div><b>${esc(L.points[p]?.title||p)}</b>${esc(L.points[p]?.rule||'')}</div>`).join('') : '<div><b>Nothing to review!</b>Every answer was right the first time.</div>'}</div>
-      <div class="nextloc"><span class="lock">🔒</span><div><b>Next: ${esc(L.next)}</b><br><small>Wechselpräpositionen and furniture. Coming soon.</small></div></div>
+      <div class="merken">${run.review.length ? run.review.map(p=>html`<div><b>${L.points[p]?.title||p}</b>${L.points[p]?.rule||''}</div>`) : html`<div><b>Nothing to review!</b>Every answer was right the first time.</div>`}</div>
+      <div class="nextloc"><span class="lock">🔒</span><div><b>Next: ${L.next}</b><br><small>Wechselpräpositionen and furniture. Coming soon.</small></div></div>
       <div class="row"><button class="primary" id="againBtn">Nochmal spielen</button></div>`);
     m.querySelectorAll('.stars span').forEach((s,i)=>setTimeout(()=>s.classList.toggle('on', i<stars), 400+i*350));
     m.querySelector('#againBtn').onclick = restart;
@@ -306,7 +307,7 @@
     scene = Director.create($('#stage'), {...L.scene, voice: Voice});
     await scene.ready;
     // boss HUD + timer live inside the stage
-    $('#stage').append(el('div','bossbar','<span>🥨 Boss</span><span class="shields" id="shields"></span><span class="mut" id="mut"></span>'), el('div','timer'));
+    $('#stage').append(el('div','bossbar', html`<span>🥨 Boss</span><span class="shields" id="shields"></span><span class="mut" id="mut"></span>`), el('div','timer'));
     $('#stage').querySelector('.timer').id = 'timer';
     $('#muteBtn').onclick = ()=>{ const m = $('#muteBtn').textContent==='🔊'; Voice.setMuted(m); $('#muteBtn').textContent = m ? '🔇' : '🔊'; };   // also mutes the fight music
     $('#restartBtn').onclick = restart;

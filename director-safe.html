@@ -164,6 +164,7 @@
   </div>
 </div>
 
+<script src="js/dom.js"></script>
 <script src="rig.js"></script>
 <script src="scene-template.js"></script>
 <script src="stage-safe.js"></script>
@@ -223,7 +224,7 @@ const NAME = {you:'Du', krueger:'Frau Krüger', jonas:'Jonas'};
 (async ()=>{
   try{ await Rig.fetchSvg(CAST.krueger.set+'neutral.svg'); }catch(e){ $('#err').style.display='block'; return; }
   const g = $('#castgrid'); g.append(document.createElement('div'));
-  Object.entries(Director.EXPRESSIONS).forEach(([k,e])=>{ const h=document.createElement('div'); h.className='head'; h.innerHTML=`<b>${e.emoji} ${k}</b><small>${e.use}</small>`; g.append(h); });
+  Object.entries(Director.EXPRESSIONS).forEach(([k,e])=>{ g.append(SafeDOM.el('div','head', SafeDOM.html`<b>${e.emoji} ${k}</b><small>${e.use}</small>`)); });
   for(const [id,c] of Object.entries(CAST)){
     const w=document.createElement('div'); w.className='who'; w.textContent=c.name; g.append(w);
     const transform = await Rig.consistency(c.set+'neutral.svg');
@@ -244,13 +245,13 @@ const scene = Director.create($('#stage'), {
   onDecision:renderDecision, onLayout:renderLayout});
 function chip(icon, what, why, src){
   const d=document.createElement('div'); d.className='chip';
-  d.innerHTML=`<span>${icon}</span><span class="what"></span><span class="why"></span><span class="src ${src}">${src}</span>`;
+  SafeDOM.setHTML(d, SafeDOM.html`<span>${icon}</span><span class="what"></span><span class="why"></span><span class="src ${src}">${src}</span>`);
   d.querySelector('.what').textContent=what; d.querySelector('.why').textContent=why?'· '+why:''; return d;
 }
 function renderDecision(line, d){
   const box=document.createElement('div'); box.className='dec';
   const said=document.createElement('div'); said.className='said';
-  said.innerHTML=`<small>${NAME[line.speaker]||line.speaker}${line.result?(line.result==='correct'?' ✓':' ✗'):''}</small>`; said.append(line.text); box.append(said);
+  SafeDOM.setHTML(said, SafeDOM.html`<small>${NAME[line.speaker]||line.speaker}${line.result?(line.result==='correct'?' ✓':' ✗'):''}</small>`); said.append(line.text); box.append(said);
   const lab = id => PROPS[id]?.label || (d.enter.find(p=>p.id===id)?.def?.label) || id.replace(/^dyn-/,'');
   d.castEnter.forEach(c=>box.append(chip('🚶',`${CAST[c.who].name} walks in`,c.why,c.src)));
   d.expr.forEach(e=>box.append(chip(Director.EXPRESSIONS[e.expr].emoji,`${CAST[e.who]?.name} → ${e.expr}`,e.why,e.src)));
@@ -274,7 +275,7 @@ function renderScript(){
   const ol=$('#script'); ol.replaceChildren();
   SCRIPT.forEach((l,i)=>{
     const li=document.createElement('li'); li.className = i<pos?'done':i===pos?'now':'';
-    li.innerHTML=`<span class="sp">${NAME[l.speaker]}</span><span class="t"></span>${l.cues?'<span class="cue" title="'+(l.note||'')+'">cue</span>':''}${l.result?`<span class="res ${l.result==='correct'?'good':'bad'}">${l.result==='correct'?'✓':'✗'}</span>`:''}`;
+    SafeDOM.setHTML(li, SafeDOM.html`<span class="sp">${NAME[l.speaker]}</span><span class="t"></span>${l.cues ? SafeDOM.html`<span class="cue" title="${l.note||''}">cue</span>` : ''}${l.result ? SafeDOM.html`<span class="res ${l.result==='correct'?'good':'bad'}">${l.result==='correct'?'✓':'✗'}</span>` : ''}`);
     li.querySelector('.t').textContent=l.text; ol.append(li);
   });
   const now=ol.querySelector('.now'); if(now) ol.scrollTop = now.offsetTop - ol.clientHeight/2;

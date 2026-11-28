@@ -3,9 +3,10 @@ Usage: python tools/gen_assets.py          (skips files that already exist)
 """
 import json, os, sys, time, urllib.request, urllib.error
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-env = dict(l.strip().split("=", 1) for l in open(os.path.join(ROOT, ".env"), encoding="utf-8") if "=" in l)
-KEY, BASE, MODEL = env["F13_API_KEY"], env.get("F13_BASE_URL").rstrip("/"), env.get("F13_MODEL", "espresso")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import ROOT, load_env, safe_base_url, safe_path
+env = load_env()
+KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env.get("F13_BASE_URL")), env.get("F13_MODEL", "espresso")
 
 STYLE = "flat vector illustration"
 ASSETS = {
@@ -27,14 +28,14 @@ def draw(prompt):
         return json.load(r)["choices"][0]["message"]["content"]
 
 for rel, prompt in ASSETS.items():
-    path = os.path.join(ROOT, rel)
+    path = safe_path(rel)
     if os.path.exists(path) and "--force" not in sys.argv:
         print("skip", rel); continue
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for attempt in range(5):
         try:
             t = time.time(); svg = draw(prompt)
-            open(path, "w", encoding="utf-8").write(svg)
+            with open(path, "w", encoding="utf-8") as f: f.write(svg)
             print(f"ok   {rel}  {time.time()-t:.1f}s  {len(svg)//1024}KB"); break
         except Exception as e:
             print(f"retry {rel}: {e}"); time.sleep(4 * (attempt + 1))

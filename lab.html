@@ -125,6 +125,7 @@
   </section>
 </div>
 
+<script src="js/dom.js"></script>
 <script src="rig.js"></script>
 <script>
 const $ = s=>document.querySelector(s);
@@ -167,7 +168,7 @@ const EXPR_MOVE = {neutral:'happy', laughing:'happy', confused:'wrong', surprise
   for(const ex of man.expressions){
     const card = document.createElement('div'); card.className='card'; card.title = ex.prompt;
     const pic = document.createElement('div'); pic.className='pic';
-    const cap = document.createElement('div'); cap.className='cap'; cap.innerHTML = `<span>${ex.label}</span><small>click to animate</small>`;
+    const cap = document.createElement('div'); cap.className='cap'; SafeDOM.setHTML(cap, SafeDOM.html`<span>${ex.label}</span><small>click to animate</small>`);
     card.append(pic, cap); $('#exprGrid').append(card);
     const ch = await Rig.mount(pic, 'assets/lab/'+ex.file);
     const key = ex.file.replace('.svg','');
@@ -179,7 +180,7 @@ const EXPR_MOVE = {neutral:'happy', laughing:'happy', confused:'wrong', surprise
   for(const ex of [{...orig, label:'Original'}, ...man.followups.map(f=>({...f, label:'"Same woman", '+f.label.toLowerCase()}))]){
     const card = document.createElement('div'); card.className='card'; card.title = ex.prompt;
     const pic = document.createElement('div'); pic.className='pic';
-    const cap = document.createElement('div'); cap.className='cap'; cap.innerHTML = `<span>${ex.label}</span>`;
+    const cap = document.createElement('div'); cap.className='cap'; SafeDOM.setHTML(cap, SafeDOM.html`<span>${ex.label}</span>`);
     card.append(pic, cap); $('#fuGrid').append(card);
     await Rig.mount(pic, 'assets/lab/'+ex.file);
   }

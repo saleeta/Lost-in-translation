@@ -3,10 +3,11 @@ Usage: python tools/gen_lab.py   (skips files that exist; writes assets/lab/*.sv
 """
 import json, os, sys, time, re, urllib.request
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-env = dict(l.strip().split("=", 1) for l in open(os.path.join(ROOT, ".env"), encoding="utf-8") if "=" in l)
-KEY, BASE, MODEL = env["F13_API_KEY"], env["F13_BASE_URL"].rstrip("/"), env.get("F13_MODEL", "espresso")
-OUT = os.path.join(ROOT, "assets", "lab")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import ROOT, load_env, safe_base_url, safe_path
+env = load_env()
+KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
+OUT = safe_path("assets/lab")
 os.makedirs(OUT, exist_ok=True)
 
 BASE_CHAR = "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration"
@@ -31,13 +32,14 @@ def call(messages):
         return json.load(r)["choices"][0]["message"]["content"]
 
 def gen(name, messages):
-    path = os.path.join(OUT, name + ".svg")
+    path = safe_path(f"assets/lab/{name}.svg")
     if os.path.exists(path):
-        print("skip", name); return open(path, encoding="utf-8").read()
+        print("skip", name)
+        with open(path, encoding="utf-8") as f: return f.read()
     for attempt in range(5):
         try:
             t = time.time(); svg = call(messages)
-            open(path, "w", encoding="utf-8").write(svg)
+            with open(path, "w", encoding="utf-8") as f: f.write(svg)
             labels = list(dict.fromkeys(re.findall(r"<!--(.*?)-->", svg)))
             print(f"ok   {name:14s} {time.time()-t:5.1f}s  {labels[:12]}"); return svg
         except Exception as e:
@@ -49,11 +51,11 @@ for key, label, expr in EXPRESSIONS:
     gen(key, [{"role": "user", "content": prompt}])
     manifest["expressions"].append({"file": f"{key}.svg", "label": label, "prompt": prompt})
 
-neutral = open(os.path.join(OUT, "neutral.svg"), encoding="utf-8").read()
+with open(safe_path("assets/lab/neutral.svg"), encoding="utf-8") as f: neutral = f.read()
 for key, label in FOLLOWUPS:
     ask = f"The same woman, same clothes and colors, but now {dict((k, e) for k, _, e in EXPRESSIONS)[key[3:]]}."
     gen(key, [{"role": "user", "content": f"{BASE_CHAR}, smiling gently"}, {"role": "assistant", "content": neutral}, {"role": "user", "content": ask}])
     manifest["followups"].append({"file": f"{key}.svg", "label": label, "prompt": ask})
 
-json.dump(manifest, open(os.path.join(OUT, "manifest.json"), "w", encoding="utf-8"), indent=1)
+with open(safe_path("assets/lab/manifest.json"), "w", encoding="utf-8") as f: json.dump(manifest, f, indent=1)
 print("manifest written")
