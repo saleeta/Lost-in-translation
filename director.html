@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene Director</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fbf6ee; --card:#fff; --ink:#2b2118; --muted:#7d6e5f; --line:#eadfce; --accent:#e2683c; --good:#2f8f6b; --bad:#d64545; --cue:#6c5ce7;
+    --style-filter:none; --stage-bg:radial-gradient(ellipse at center,#fff7e8 0%,#f6ead4 70%,#ead8b8 100%);
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#17130f; --card:#221c16; --ink:#f3e9dc; --muted:#a8998a; --line:#3a3026; } }
+  :root[data-theme="dark"]{ --bg:#17130f; --card:#221c16; --ink:#f3e9dc; --muted:#a8998a; --line:#3a3026; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 16px 70px}
+  h1{font:800 38px/1.05 Fraunces,Georgia,serif;margin:0 0 6px}
+  h2{font:700 22px Fraunces,Georgia,serif;margin:0 0 4px}
+  .lead{color:var(--muted);max-width:820px;margin:0 0 14px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:18px 0}
+  button,select,input{font:700 14px Nunito,sans-serif;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px}
+  button{cursor:pointer} button:hover{border-color:var(--accent)} button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  input{border-radius:10px;flex:1;min-width:200px;font-weight:600}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .lbl{font-weight:800;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+
+  /* fixed cast table */
+  .castgrid{display:grid;grid-template-columns:110px repeat(6,minmax(0,1fr));gap:8px;align-items:center}
+  @media (max-width:820px){.castgrid{grid-template-columns:repeat(3,minmax(0,1fr))} .castgrid .who{grid-column:1/-1}}
+  .castgrid .head{font-size:13px;text-align:center;line-height:1.25}
+  .castgrid .head b{display:block;font-size:15px}
+  .castgrid .head small{color:var(--muted)}
+  .castgrid .who{font:700 17px Fraunces,serif}
+  .thumb{aspect-ratio:1024/688;background:var(--stage-bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
+  .thumb:hover{outline:2px solid var(--accent)}
+
+  /* stage */
+  .main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:18px;align-items:start}
+  @media (max-width:980px){.main{grid-template-columns:1fr}}
+  .dir-stage{position:relative;aspect-ratio:1024/688;overflow:hidden;border-radius:14px;border:1px solid var(--line);background:var(--stage-bg)}
+  .dir-bg{position:absolute;inset:0} .dir-bg svg{width:100%;height:100%;filter:var(--style-filter)}
+  .dir-cast,.dir-props{position:absolute;inset:0;pointer-events:none}
+  .dir-char{position:absolute;transform:translate(-50%,-50%);transition:transform .65s cubic-bezier(.3,.7,.2,1),opacity .5s}
+  .dir-char.off.from-left{transform:translate(-50%,-50%) translateX(-150%);opacity:0}
+  .dir-char.off.from-right{transform:translate(-50%,-50%) translateX(150%);opacity:0}
+  .dir-holder{aspect-ratio:1024/688;position:relative}
+  .dir-name{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);background:#2b2118d9;color:#fff;font:800 12px Nunito;padding:1px 10px;border-radius:999px;white-space:nowrap}
+  .dir-prop{position:absolute;transform:translate(-50%,-30%) scale(.4);opacity:0;transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .35s,filter .35s}
+  .dir-prop svg{width:100%;height:auto;display:block;filter:var(--style-filter) drop-shadow(0 4px 4px #0003)}
+  .dir-prop.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .dir-prop.offer{opacity:.5;transform:translate(-50%,-50%) scale(.85);filter:grayscale(.6)}
+  .dir-prop.off{opacity:0;transform:translate(-50%,10%) scale(.5)}
+  .dir-badge{position:absolute;right:-6%;top:-4%;background:var(--accent);color:#fff;font:800 13px Nunito;border-radius:999px;padding:0 7px;min-width:22px;text-align:center}
+  .dir-badge:empty{display:none}
+  .dir-prop.offer .dir-badge{background:var(--cue)}
+  .dir-you{position:absolute;left:3%;bottom:4%;max-width:55%;background:#2b2118;color:#fff;font-weight:700;padding:8px 14px;border-radius:16px 16px 16px 4px;
+    opacity:0;transform:translateY(8px);transition:.25s;z-index:3}
+  .dir-you::before{content:"Du: ";opacity:.6}
+  .dir-you.show{opacity:1;transform:none}
+  .dir-you.good{background:var(--good)} .dir-you.bad{background:var(--bad)}
+  .rig{position:relative;width:100%;height:100%}
+  .rig-body,.rig-breathe{width:100%;height:100%;position:relative}
+  .rig-breathe{animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
+  .rig svg{width:100%;height:100%;display:block;filter:var(--style-filter)}
+  @keyframes breathe{50%{transform:scaleY(1.012) translateY(-1px)}}
+  .dir-fg{pointer-events:none}
+  .rig-bubble{position:absolute;top:6%;background:#fff;color:#2b2118;font-weight:800;padding:7px 12px;
+    box-shadow:0 6px 18px #0003;opacity:0;transform:translateY(6px) scale(.9);transition:.2s;pointer-events:none;font-size:15px;width:max-content;max-width:52%;z-index:4}
+  .dir-char[data-side=left] .rig-bubble{right:70%;border-radius:16px 16px 4px 16px}
+  .dir-char[data-side=right] .rig-bubble{left:70%;border-radius:16px 16px 16px 4px}
+  .dir-bg{z-index:0} .dir-cast{z-index:1} .dir-fg{z-index:2} .dir-props{z-index:3} .dir-you{z-index:4}
+  .rig-bubble.show{opacity:1;transform:none}
+
+  /* script + log */
+  .script{position:relative;list-style:none;margin:10px 0 0;padding:0;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .script li{padding:5px 10px;font-size:14px;border-bottom:1px solid var(--line);display:flex;gap:8px}
+  .script li .sp{font-weight:800;min-width:82px;color:var(--muted)}
+  .script li.done{opacity:.45} .script li.now{background:#e2683c18}
+  .script li .res{margin-left:auto;font-weight:800} .res.good{color:var(--good)} .res.bad{color:var(--bad)}
+  .script li .cue{color:var(--cue);font-size:12px;font-weight:800}
+  #log{max-height:620px;overflow:auto;display:flex;flex-direction:column-reverse;gap:10px}
+  .dec{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .dec .said{font-weight:700;margin-bottom:6px}
+  .dec .said small{color:var(--muted);font-weight:800;text-transform:uppercase;font-size:11px;letter-spacing:.06em;margin-right:4px}
+  .chip{display:flex;gap:6px;align-items:baseline;font-size:14px;padding:2px 0}
+  .chip .what{font-weight:800}
+  .chip .why{color:var(--muted)}
+  .chip .src{margin-left:auto;font-size:11px;font-weight:800;padding:0 7px;border-radius:999px;background:var(--line);color:var(--muted);white-space:nowrap}
+  .chip .src.cue{background:#6c5ce722;color:var(--cue)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+  :root{--stage:#1f9aa0}
+  .chip .src.stage{background:#1f9aa022;color:var(--stage)}
+  .stg-layer,.stg-debug{position:absolute;inset:0;pointer-events:none}
+  .stg-layer{z-index:3} .stg-debug{z-index:5}
+  .stg-item{position:absolute;transition:left .5s cubic-bezier(.3,.8,.3,1),top .5s cubic-bezier(.3,.8,.3,1),width .5s,height .5s,opacity .3s,filter .3s}
+  .stg-item svg{filter:var(--style-filter) drop-shadow(0 3px 3px #0004);overflow:visible}
+  .stg-item.offer{opacity:.55;filter:grayscale(.6)}
+  .stg-item.off{display:none}
+  .stg-item.loading{display:flex;align-items:flex-end;justify-content:center}
+  .stg-wait{background:#2b2118cc;color:#fff;font:700 12px Nunito;padding:2px 8px;border-radius:999px;white-space:nowrap;animation:pulse 1.2s infinite}
+  @keyframes pulse{50%{opacity:.4}}
+  .stg-badge{position:absolute;right:-8px;top:-8px;background:var(--accent);color:#fff;font:800 12px Nunito;border-radius:999px;padding:0 6px;min-width:20px;text-align:center}
+  .stg-badge:empty{display:none}
+  .stg-item.offer .stg-badge{background:var(--cue)}
+  .stg-zone{position:absolute;border:1.5px dashed;border-radius:4px}
+  .stg-zone.face{border-color:#d64545;background:#d6454518}
+  .stg-zone.zone{border-color:#6c5ce7;background:#6c5ce712}
+  .stg-zone.obj{border-color:#1f9aa0;background:#1f9aa012}
+  .stg-surface{position:absolute;border-top:2px solid #1f9aa0}
+  #err{display:none;background:#fde8e8;color:#a32a2a;padding:12px 16px;border-radius:12px;font-weight:700}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="watercolor"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/><feGaussianBlur stdDeviation="0.7"/></filter>
+  <filter id="sketch"><feTurbulence type="turbulence" baseFrequency="0.9" numOctaves="1" seed="2"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+</svg>
+<div class="wrap">
+  <h1>Scene Director</h1>
+  <p class="lead">A director module owns the stage. For every line it decides who is on or off screen, which items appear, leave or are only offered, and which of six fixed expressions each character shows. It then plays everything in a fixed order so animations never overlap.</p>
+  <div id="err">Couldn't load the drawings. Open this page through the local server (<code>python server.py</code> → http://localhost:8642/director.html).</div>
+  <div class="row"><span class="lbl">Art style</span><span class="row" id="styles"></span></div>
+
+  <section>
+    <h2>The fixed expression set</h2>
+    <p class="lead">Six expressions per character, all drawn by espresso from one fixed pose and color description. The director only ever picks from these six. Click any picture to see its motion.</p>
+    <div class="castgrid" id="castgrid"></div>
+  </section>
+
+  <div class="main">
+    <section style="margin-top:0">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2>Bäckerei Krüger</h2>
+        <div class="row">
+          <button class="primary" id="playBtn">▶ Play scene</button><button id="stepBtn">Step</button><button id="resetBtn">Reset</button>
+          <button id="voiceBtn" title="Speak lines with your browser's German voice">🔊 Voice off</button>
+          <button id="zonesBtn" title="Show what the Stage Manager protects">▦ Zones</button>
+        </div>
+      </div>
+      <div id="stage"></div>
+      <ol class="script" id="script"></ol>
+      <div class="row" style="margin-top:12px">
+        <span class="lbl">Try your own line</span>
+        <select id="spk"><option value="you">Du</option><option value="krueger">Frau Krüger</option><option value="jonas">Jonas</option></select>
+        <select id="res"><option value="">no grading</option><option value="correct">✓ correct</option><option value="wrong">✗ wrong</option></select>
+        <input id="txt" placeholder="e.g. Ich hätte gern drei Brezeln.  /  Leider haben wir keinen Kuchen mehr.">
+        <button id="sayBtn">Say</button>
+      </div>
+    </section>
+    <section style="margin-top:0">
+      <h2>What the director decided</h2>
+      <div class="legend"><span><b style="color:var(--muted)">rule</b> = worked out from the words</span><span><b style="color:var(--cue)">cue</b> = written into the quest, for things the words don't reveal</span><span><b style="color:var(--stage)">stage</b> = Stage Manager: where, how big, how it moves</span></div>
+      <div id="log" style="margin-top:10px"></div>
+    </section>
+  </div>
+</div>
+
+<script src="rig.js"></script>
+<script src="stage.js"></script>
+<script src="director.js"></script>
+<script>
+const $ = s=>document.querySelector(s);
+const STYLES = {
+  storybook:{label:'Storybook', filter:'none', bg:'radial-gradient(ellipse at center,#fff7e8 0%,#f6ead4 70%,#ead8b8 100%)'},
+  watercolor:{label:'Watercolor', filter:'url(#watercolor) saturate(.8) brightness(1.05)', bg:'radial-gradient(ellipse at center,#fbf8f1 0%,#efe9dc 70%,#d6ccb6 100%)'},
+  ink:{label:'Ink etching', filter:'url(#sketch) grayscale(1) contrast(1.35)', bg:'radial-gradient(ellipse at center,#f7f3ea 0%,#ebe4d4 70%,#cfc5ae 100%)'},
+  sepia:{label:'Old map sepia', filter:'sepia(.9) contrast(1.05) saturate(1.1)', bg:'radial-gradient(ellipse at center,#efdcb5 0%,#dcc28f 70%,#a98852 100%)'},
+  moonlit:{label:'Moonlit', filter:'grayscale(.55) brightness(.72) sepia(.35) hue-rotate(185deg) saturate(1.6)', bg:'radial-gradient(ellipse at 50% 20%,#30406b 0%,#141c33 60%,#070a14 100%)'},
+  neon:{label:'Neon', filter:'saturate(2.2) contrast(1.25) drop-shadow(0 0 5px #ff3df5aa)', bg:'radial-gradient(ellipse at center,#2a0f3d 0%,#12081f 65%,#050208 100%)'},
+};
+function setStyle(k){
+  const s=STYLES[k]; document.documentElement.style.setProperty('--style-filter',s.filter); document.documentElement.style.setProperty('--stage-bg',s.bg);
+  document.querySelectorAll('#styles button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+  try{ localStorage.setItem('lab.style',k); }catch(e){}
+}
+Object.entries(STYLES).forEach(([k,s])=>{ const b=document.createElement('button'); b.textContent=s.label; b.dataset.k=k; b.onclick=()=>setStyle(k); $('#styles').append(b); });
+let saved='storybook'; try{ saved=localStorage.getItem('lab.style')||saved; }catch(e){} setStyle(STYLES[saved]?saved:'storybook');
+
+const CAST = {
+  krueger:{name:'Frau Krüger', set:'assets/cast/baker/', slot:{x:63,y:30,w:52}, onStage:true, anchor:true, aliases:['Frau Krüger','Krüger']},
+  jonas:  {name:'Jonas', set:'assets/cast/jonas/', slot:{x:22,y:32,w:44}, onStage:false, aliases:['Jonas']},
+};
+const P = 'assets/de-a2-l1/';
+const PROPS = {
+  broetchen:   {label:'Brötchen', words:['brötchen'], svg:P+'broetchen.svg', cm:12},
+  roggenbrot:  {label:'Roggenbrot', words:['roggenbrot'], svg:P+'roggenbrot.svg', cm:24},
+  brezel:      {label:'Brezel', words:['brezel'], svg:P+'brezel.svg', cm:18},
+  laugenstange:{label:'Laugenstange', words:['laugenstange'], svg:P+'laugenstange.svg', cm:22},
+  kuchen:      {label:'Kuchen', words:['kuchen'], svg:P+'kuchen.svg', cm:14},
+  tasche:      {label:'Tasche', words:['tasche'], svg:P+'tasche.svg', cm:38},
+};
+const SCRIPT = [
+  {speaker:'krueger', text:"Guten Morgen! Was darf's sein?"},
+  {speaker:'you', result:'correct', text:'Ich hätte gern vier Brötchen und ein Roggenbrot, bitte.'},
+  {speaker:'you', result:'wrong', text:'Und zwei Brezel, bitte.'},
+  {speaker:'you', result:'correct', text:'Und zwei Brezeln, bitte.'},
+  {speaker:'krueger', text:'Oh, tut mir leid! Die Brezeln sind leider ausverkauft.'},
+  {speaker:'krueger', text:'Aber ich habe noch Laugenstangen. Ganz frisch aus dem Ofen!'},
+  {speaker:'you', result:'correct', text:'Super, dann nehme ich lieber zwei Laugenstangen.'},
+  {speaker:'krueger', text:'Möchten Sie auch ein Stück Kuchen?'},
+  {speaker:'you', result:'correct', text:'Nein danke, keinen Kuchen.'},
+  {speaker:'krueger', text:'Hmm, Moment… das macht zusammen sieben Euro achtzig.'},
+  {speaker:'you', text:'Hier, bitte. Ich habe eine Tasche dabei.'},
+  {speaker:'krueger', text:'Oh! Wer kommt denn da?', cues:{castEnter:['jonas']}, note:'the words never say who: an authored cue brings Jonas in'},
+  {speaker:'jonas', text:'Hallo Frau Krüger! Ich habe doch Lust auf Kuchen.'},
+  {speaker:'krueger', text:'Was? Ich dachte, du machst jetzt Sport!'},
+  {speaker:'jonas', text:'Ja… ab morgen! Tschüss!', cues:{expr:{jonas:'happy'}}, note:'cue picks a cheeky grin over neutral'},
+  {speaker:'krueger', text:'Herzlich willkommen im Kiez! Bis morgen!'},
+];
+const NAME = {you:'Du', krueger:'Frau Krüger', jonas:'Jonas'};
+
+// fixed-set table
+(async ()=>{
+  try{ await Rig.fetchSvg(CAST.krueger.set+'neutral.svg'); }catch(e){ $('#err').style.display='block'; return; }
+  const g = $('#castgrid'); g.append(document.createElement('div'));
+  Object.entries(Director.EXPRESSIONS).forEach(([k,e])=>{ const h=document.createElement('div'); h.className='head'; h.innerHTML=`<b>${e.emoji} ${k}</b><small>${e.use}</small>`; g.append(h); });
+  for(const [id,c] of Object.entries(CAST)){
+    const w=document.createElement('div'); w.className='who'; w.textContent=c.name; g.append(w);
+    const transform = await Rig.consistency(c.set+'neutral.svg');
+    for(const [k,e] of Object.entries(Director.EXPRESSIONS)){
+      const t=document.createElement('div'); t.className='thumb'; t.title=`${c.name}: ${k}`; g.append(t);
+      Rig.mount(t, c.set+k+'.svg', {transform}).then(ch=>{ t.onclick=()=>ch.react(e.motion||'nod'); });
+    }
+  }
+})();
+
+// stage + director
+const scene = Director.create($('#stage'), {
+  backdrop:P+'bakery.svg', foreground:/counter|door panel|door frame|base panel/i, cast:CAST, props:PROPS,
+  surfaceLabel:/counter top/i,                                        // objects rest on the drawing's own counter top
+  surfaces:[{id:'counter', y:54, x1:4, x2:96}],                       // fallback if it can't be measured
+  zones:[{id:'speech bubbles', rect:[0,0,100,22], cost:45},            // never cover talk
+         {id:'your bubble', rect:[0,78,62,22], cost:45}],
+  onDecision:renderDecision, onLayout:renderLayout});
+function chip(icon, what, why, src){
+  const d=document.createElement('div'); d.className='chip';
+  d.innerHTML=`<span>${icon}</span><span class="what"></span><span class="why"></span><span class="src ${src}">${src}</span>`;
+  d.querySelector('.what').textContent=what; d.querySelector('.why').textContent=why?'· '+why:''; return d;
+}
+function renderDecision(line, d){
+  const box=document.createElement('div'); box.className='dec';
+  const said=document.createElement('div'); said.className='said';
+  said.innerHTML=`<small>${NAME[line.speaker]||line.speaker}${line.result?(line.result==='correct'?' ✓':' ✗'):''}</small>`; said.append(line.text); box.append(said);
+  const lab = id => PROPS[id]?.label || (d.enter.find(p=>p.id===id)?.def?.label) || id.replace(/^dyn-/,'');
+  d.castEnter.forEach(c=>box.append(chip('🚶',`${CAST[c.who].name} walks in`,c.why,c.src)));
+  d.expr.forEach(e=>box.append(chip(Director.EXPRESSIONS[e.expr].emoji,`${CAST[e.who]?.name} → ${e.expr}`,e.why,e.src)));
+  d.enter.forEach(p=>box.append(chip('➕',`${lab(p.id)}${p.count>1?' ×'+p.count:''} on the counter`,p.why,p.src)));
+  d.offer.forEach(p=>box.append(chip('❔',`${lab(p.id)} offered (ghosted)`,p.why,p.src)));
+  d.exit.forEach(p=>box.append(chip('➖',`${lab(p.id)} removed`,p.why,p.src)));
+  d.castExit.forEach(c=>box.append(chip('👋',`${CAST[c.who].name} leaves`,c.why,c.src)));
+  d.notes.forEach(n=>box.append(chip('·',n,'','rule')));
+  line._box = box;
+  $('#log').append(box);
+}
+
+function renderLayout(line, entries){
+  const box = line._box; if(!box) return;
+  entries.forEach(e=>box.append(chip(e.icon, e.text, e.why, 'stage')));
+}
+
+// script list
+let pos=0, playing=false;
+function renderScript(){
+  const ol=$('#script'); ol.replaceChildren();
+  SCRIPT.forEach((l,i)=>{
+    const li=document.createElement('li'); li.className = i<pos?'done':i===pos?'now':'';
+    li.innerHTML=`<span class="sp">${NAME[l.speaker]}</span><span class="t"></span>${l.cues?'<span class="cue" title="'+(l.note||'')+'">cue</span>':''}${l.result?`<span class="res ${l.result==='correct'?'good':'bad'}">${l.result==='correct'?'✓':'✗'}</span>`:''}`;
+    li.querySelector('.t').textContent=l.text; ol.append(li);
+  });
+  const now=ol.querySelector('.now'); if(now) ol.scrollTop = now.offsetTop - ol.clientHeight/2;
+}
+async function step(){ if(pos>=SCRIPT.length) return false; const l=SCRIPT[pos++]; renderScript(); await scene.line(l); return true; }
+$('#stepBtn').onclick=()=>{ if(!playing) step(); };
+$('#playBtn').onclick=async()=>{
+  if(playing){ playing=false; $('#playBtn').textContent='▶ Play scene'; return; }
+  if(pos>=SCRIPT.length) reset();
+  playing=true; $('#playBtn').textContent='⏸ Pause';
+  while(playing && await step()) await new Promise(r=>setTimeout(r,500));
+  playing=false; $('#playBtn').textContent='▶ Play scene';
+};
+function reset(){ playing=false; pos=0; scene.reset(); $('#log').replaceChildren(); renderScript(); }
+$('#resetBtn').onclick=reset;
+let voiceOn=false;
+$('#voiceBtn').onclick=()=>{ voiceOn=!voiceOn; const ok=scene.setVoice(voiceOn); $('#voiceBtn').textContent = voiceOn ? (ok?'🔊 Voice on':'🔇 No German voice') : '🔊 Voice off'; $('#voiceBtn').classList.toggle('on',voiceOn&&ok); };
+function sayOwn(){ const text=$('#txt').value.trim(); if(!text) return; scene.line({speaker:$('#spk').value, result:$('#res').value||undefined, text}); $('#txt').value=''; }
+$('#sayBtn').onclick=sayOwn; $('#txt').addEventListener('keydown',e=>{ if(e.key==='Enter') sayOwn(); });
+let zonesOn=false, zonesT=null;
+$('#zonesBtn').onclick=()=>{ zonesOn=!zonesOn; $('#zonesBtn').classList.toggle('on',zonesOn); clearInterval(zonesT);
+  const sm=scene.stageManager; sm.showDebug(zonesOn); if(zonesOn) zonesT=setInterval(()=>sm.showDebug(true),400); };
+renderScript();
+</script>
+</body>
+</html>

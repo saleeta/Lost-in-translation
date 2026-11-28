@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reactions Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fbf6ee; --card:#ffffff; --ink:#2b2118; --muted:#7d6e5f; --line:#eadfce; --accent:#e2683c; --accent-2:#2f8f6b; --bad:#d64545;
+    --style-filter:none; --stage-bg:radial-gradient(ellipse at center,#fff7e8 0%,#f6ead4 70%,#ead8b8 100%);
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#17130f; --card:#221c16; --ink:#f3e9dc; --muted:#a8998a; --line:#3a3026; } }
+  :root[data-theme="dark"]{ --bg:#17130f; --card:#221c16; --ink:#f3e9dc; --muted:#a8998a; --line:#3a3026; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 16px 80px}
+  h1{font:800 40px/1.05 Fraunces,Georgia,serif;margin:0 0 6px;letter-spacing:-.01em}
+  h2{font:700 24px Fraunces,Georgia,serif;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  h2 .num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font:800 15px Nunito}
+  .lead{color:var(--muted);max-width:760px;margin:0 0 18px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin:22px 0}
+  .verdict{display:inline-block;font-weight:800;font-size:13px;padding:2px 10px;border-radius:999px;margin-left:6px;vertical-align:middle}
+  .verdict.good{background:#2f8f6b22;color:var(--accent-2)} .verdict.meh{background:#e2683c22;color:var(--accent)} .verdict.bad{background:#d6454522;color:var(--bad)}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+  .toolbar .lbl{font-weight:800;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin-right:4px}
+  button{font:700 14px Nunito,sans-serif;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;transition:transform .1s}
+  button:hover{border-color:var(--accent)} button:active{transform:scale(.96)}
+  button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  button.good{border-color:var(--accent-2);color:var(--accent-2)} button.bad{border-color:var(--bad);color:var(--bad)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--stage-bg);cursor:pointer;position:relative}
+  .card .pic{aspect-ratio:1024/688;position:relative}
+  .card .cap{background:var(--card);padding:6px 10px;font-weight:800;font-size:14px;display:flex;justify-content:space-between;gap:6px}
+  .card .cap small{color:var(--muted);font-weight:600}
+  .card:hover{outline:2px solid var(--accent)}
+  .rig{position:relative;width:100%;height:100%}
+  .rig-body,.rig-breathe{width:100%;height:100%;position:relative}
+  .rig-breathe{animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
+  .rig svg{width:100%;height:100%;display:block;filter:var(--style-filter)}
+  @keyframes breathe{50%{transform:scaleY(1.012) translateY(-1px)}}
+  .rig-bubble{position:absolute;left:6%;top:6%;background:#fff;color:#2b2118;font-weight:800;padding:8px 14px;border-radius:16px 16px 16px 4px;
+    box-shadow:0 6px 18px #0002;opacity:0;transform:translateY(6px) scale(.9);transition:.2s;pointer-events:none;font-size:18px;max-width:60%}
+  .rig-bubble.show{opacity:1;transform:none}
+  .rig-bubble.good{background:#e3f6ec;color:#1d6b4e} .rig-bubble.bad{background:#fde8e8;color:#a32a2a}
+  .duo{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media (max-width:760px){.duo{grid-template-columns:repeat(2,1fr)}}
+  .big{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
+  @media (max-width:860px){.big{grid-template-columns:1fr}}
+  .stage{aspect-ratio:1024/688;background:var(--stage-bg);border-radius:14px;border:1px solid var(--line);overflow:hidden;position:relative}
+  .controls h3{font:800 13px Nunito;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:14px 0 6px}
+  .controls .row{display:flex;flex-wrap:wrap;gap:8px}
+  .rigstats{font-size:13px;color:var(--muted);margin-top:10px}
+  .styles{display:flex;flex-wrap:wrap;gap:8px}
+  code{background:var(--line);padding:0 5px;border-radius:4px;font-size:13px}
+  .note{font-size:14px;color:var(--muted);margin-top:12px}
+  .take{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:6px}
+  .take div{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .take b{display:block;margin-bottom:2px}
+  #err{display:none;background:#fde8e8;color:#a32a2a;padding:12px 16px;border-radius:12px;font-weight:700}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="watercolor"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/><feGaussianBlur stdDeviation="0.7"/></filter>
+  <filter id="sketch"><feTurbulence type="turbulence" baseFrequency="0.9" numOctaves="1" seed="2"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+</svg>
+<div class="wrap">
+  <h1>Reactions Lab</h1>
+  <p class="lead">How can a character drawn by espresso react when a learner answers right or wrong? espresso only draws still images, so here are three ways to get reactions, compared side by side on Frau Krüger the baker.</p>
+  <div id="err">Couldn't load the drawings. Open this page through the local server (<code>python server.py</code> → http://localhost:8642/lab.html).</div>
+  <div class="toolbar"><span class="lbl">Art style</span><div class="styles" id="styles"></div></div>
+
+  <section>
+    <h2><span class="num">1</span>One drawing per expression <span class="verdict good">strong emotion</span><span class="verdict meh">look drifts a little</span></h2>
+    <p class="lead">Ten separate requests: the same character description plus a different expression or pose. Click any card to preview its animation.</p>
+    <div class="grid" id="exprGrid"></div>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>Ask for "the same woman, but…" <span class="verdict bad">loses the character</span></h2>
+    <p class="lead">We passed the first drawing back to espresso and asked for the same woman with a new expression. It drifted badly: the headscarf and apron disappeared, and she came back in overalls or a jacket.</p>
+    <div class="duo" id="fuGrid"></div>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span>Animate one drawing live <span class="verdict good">perfectly consistent</span><span class="verdict meh">subtler emotion</span></h2>
+    <p class="lead">espresso labels every part (<code>eye</code>, <code>eyebrow</code>, <code>mouth</code>, <code>face</code>, <code>hair</code>, <code>arm</code>…). The rig finds those parts and moves them: the head turns around the chin, the eyebrows tilt, the mouth squashes, the eyes blink.</p>
+    <div class="big">
+      <div class="stage" id="rigStage"></div>
+      <div class="controls">
+        <h3>Reactions the game would use</h3>
+        <div class="row"><button class="good" data-combo="correct">✓ Correct answer</button><button class="bad" data-combo="wrong">✗ Wrong answer</button></div>
+        <h3>Individual moves</h3>
+        <div class="row" id="moves"></div>
+        <h3>Try the rig on another drawing</h3>
+        <div class="row" id="rigPick"></div>
+        <div class="rigstats" id="rigStats"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span>Hybrid: swap the expression, then animate it <span class="verdict good">recommended</span></h2>
+    <p class="lead">For a big reaction, cross-fade to the matching expression drawing and play the rig motion on top, then settle back to neutral. You get approach 1's strong emotion with approach 3's motion.</p>
+    <div class="big">
+      <div class="stage" id="hyStage"></div>
+      <div class="controls">
+        <h3>Game moments</h3>
+        <div class="row" id="hyBtns"></div>
+        <p class="note">Each moment is an expression drawing, a rig move and a speech bubble. Spoken lines use your browser's German voice, if it has one.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Takeaways</h2>
+    <div class="take">
+      <div><b>espresso can't animate</b>It only outputs still SVGs. Asking for animation still gives a static picture.</div>
+      <div><b>Labeled parts are the key</b>Most characters come back with separate eye, eyebrow and mouth parts, so they can be rigged in the browser with no extra tools.</div>
+      <div><b>Hybrid for the game</b>Pre-generate about 5 expressions per character (neutral, happy, confused, surprised, facepalm) and animate the switch between them.</div>
+      <div><b>Rive later, for hero characters</b>Import the neutral SVG into Rive, add bones and a state machine with talk/correct/wrong inputs, and it slots in behind the same <code>react()</code> call.</div>
+    </div>
+  </section>
+</div>
+
+<script src="rig.js"></script>
+<script>
+const $ = s=>document.querySelector(s);
+const STYLES = {
+  storybook:{label:'Storybook', filter:'none', bg:'radial-gradient(ellipse at center,#fff7e8 0%,#f6ead4 70%,#ead8b8 100%)'},
+  watercolor:{label:'Watercolor', filter:'url(#watercolor) saturate(.8) brightness(1.05)', bg:'radial-gradient(ellipse at center,#fbf8f1 0%,#efe9dc 70%,#d6ccb6 100%)'},
+  ink:{label:'Ink etching', filter:'url(#sketch) grayscale(1) contrast(1.35)', bg:'radial-gradient(ellipse at center,#f7f3ea 0%,#ebe4d4 70%,#cfc5ae 100%)'},
+  sepia:{label:'Old map sepia', filter:'sepia(.9) contrast(1.05) saturate(1.1)', bg:'radial-gradient(ellipse at center,#efdcb5 0%,#dcc28f 70%,#a98852 100%)'},
+  moonlit:{label:'Moonlit', filter:'grayscale(.55) brightness(.72) sepia(.35) hue-rotate(185deg) saturate(1.6)', bg:'radial-gradient(ellipse at 50% 20%,#30406b 0%,#141c33 60%,#070a14 100%)'},
+  neon:{label:'Neon', filter:'saturate(2.2) contrast(1.25) drop-shadow(0 0 5px #ff3df5aa)', bg:'radial-gradient(ellipse at center,#2a0f3d 0%,#12081f 65%,#050208 100%)'},
+};
+function setStyle(k){
+  const s = STYLES[k]; document.documentElement.style.setProperty('--style-filter', s.filter); document.documentElement.style.setProperty('--stage-bg', s.bg);
+  document.querySelectorAll('#styles button').forEach(b=>b.classList.toggle('on', b.dataset.k===k));
+  try{ localStorage.setItem('lab.style', k); }catch(e){}
+}
+Object.entries(STYLES).forEach(([k,s])=>{ const b=document.createElement('button'); b.textContent=s.label; b.dataset.k=k; b.onclick=()=>setStyle(k); $('#styles').append(b); });
+let saved='storybook'; try{ saved = localStorage.getItem('lab.style') || saved; }catch(e){}
+setStyle(STYLES[saved] ? saved : 'storybook');
+
+let voice = null;
+function pickVoice(){ voice = speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang)) || null; }
+if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text, ch){
+  ch.say(text, ch._kind||'');
+  if(!voice){ ch.talk(900); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = .95;
+  u.onstart = ()=>ch.talk(0); u.onend = ()=>ch.stopTalk(); u.onerror = ()=>ch.stopTalk();
+  speechSynthesis.speak(u);
+}
+const EXPR_MOVE = {neutral:'happy', laughing:'happy', confused:'wrong', surprised:'surprised', sad:'sad', angry:'shake', thinking:'nod', thumbsup:'correct', waving:'wave', facepalm:'sad'};
+
+(async ()=>{
+  let man;
+  try { man = await fetch('assets/lab/manifest.json').then(r=>{ if(!r.ok) throw 0; return r.json(); }); }
+  catch(e){ $('#err').style.display='block'; return; }
+
+  // 1. expression grid
+  for(const ex of man.expressions){
+    const card = document.createElement('div'); card.className='card'; card.title = ex.prompt;
+    const pic = document.createElement('div'); pic.className='pic';
+    const cap = document.createElement('div'); cap.className='cap'; cap.innerHTML = `<span>${ex.label}</span><small>click to animate</small>`;
+    card.append(pic, cap); $('#exprGrid').append(card);
+    const ch = await Rig.mount(pic, 'assets/lab/'+ex.file);
+    const key = ex.file.replace('.svg','');
+    card.onclick = ()=>ch.react(EXPR_MOVE[key] || 'nod');
+  }
+
+  // 2. follow-up consistency
+  const orig = man.expressions.find(e=>e.file==='neutral.svg');
+  for(const ex of [{...orig, label:'Original'}, ...man.followups.map(f=>({...f, label:'"Same woman", '+f.label.toLowerCase()}))]){
+    const card = document.createElement('div'); card.className='card'; card.title = ex.prompt;
+    const pic = document.createElement('div'); pic.className='pic';
+    const cap = document.createElement('div'); cap.className='cap'; cap.innerHTML = `<span>${ex.label}</span>`;
+    card.append(pic, cap); $('#fuGrid').append(card);
+    await Rig.mount(pic, 'assets/lab/'+ex.file);
+  }
+
+  // 3. live rig
+  const rigCh = await Rig.mount($('#rigStage'), 'assets/lab/neutral.svg');
+  const stats = ()=>{ const c = rigCh.rig.counts; $('#rigStats').textContent = `Rig found: ${c.head} head parts · ${c.eyes} eyes · ${c.brows} eyebrows · ${c.mouth} mouth · ${c.arms} arm/hand parts` + (rigCh.rig.ok ? '' : ' (no face found, so only whole-body moves)'); };
+  stats();
+  ['nod','shake','frown','happy','surprised','sad','blink','wave','bounce'].forEach(m=>{
+    const b=document.createElement('button'); b.textContent=m[0].toUpperCase()+m.slice(1); b.onclick=()=>rigCh.react(m); $('#moves').append(b);
+  });
+  const talkB=document.createElement('button'); talkB.textContent='Talk'; talkB.onclick=()=>{ rigCh._kind=''; speak('Guten Morgen! Was darf es sein?', rigCh); }; $('#moves').append(talkB);
+  document.querySelectorAll('[data-combo]').forEach(b=>b.onclick=()=>{
+    const ok = b.dataset.combo==='correct'; rigCh.react(ok?'correct':'wrong'); rigCh._kind = ok?'good':'bad';
+    speak(ok ? 'Genau, sehr gut!' : 'Wie bitte?', rigCh);
+  });
+  man.expressions.forEach(ex=>{
+    const b=document.createElement('button'); b.textContent=ex.label; b.dataset.f=ex.file; if(ex.file==='neutral.svg') b.classList.add('on');
+    b.onclick=async()=>{ await rigCh.swap('assets/lab/'+ex.file); stats(); document.querySelectorAll('#rigPick button').forEach(x=>x.classList.toggle('on',x===b)); };
+    $('#rigPick').append(b);
+  });
+
+  // 4. hybrid
+  const hy = await Rig.mount($('#hyStage'), 'assets/lab/neutral.svg');
+  const MOMENTS = [
+    {label:'✓ Correct answer', cls:'good', expr:'thumbsup', move:'correct', line:'Super, genau richtig!', kind:'good'},
+    {label:'✗ Wrong answer', cls:'bad', expr:'confused', move:'wrong', line:'Hm… wie bitte?', kind:'bad'},
+    {label:'Big mistake', cls:'bad', expr:'facepalm', move:'sad', line:'Oh nein…', kind:'bad'},
+    {label:'Surprise twist', cls:'', expr:'surprised', move:'surprised', line:'Was? Wirklich?', kind:''},
+    {label:'Joke landed', cls:'good', expr:'laughing', move:'happy', line:'Haha, sehr witzig!', kind:'good'},
+    {label:'Thinking…', cls:'', expr:'thinking', move:'nod', line:'Moment mal…', kind:''},
+    {label:'Greeting', cls:'', expr:'waving', move:'wave', line:'Hallo! Herzlich willkommen!', kind:''},
+  ];
+  let back;
+  MOMENTS.forEach(m=>{
+    const b=document.createElement('button'); b.textContent=m.label; if(m.cls) b.className=m.cls;
+    b.onclick=async()=>{
+      clearTimeout(back);
+      await hy.swap(`assets/lab/${m.expr}.svg`);
+      hy.react(m.move); hy._kind = m.kind; speak(m.line, hy);
+      back = setTimeout(()=>hy.swap('assets/lab/neutral.svg'), 2600);
+    };
+    $('#hyBtns').append(b);
+  });
+})();
+</script>
+</body>
+</html>

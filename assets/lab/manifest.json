@@ -1,0 +1,72 @@
+{
+ "base": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration",
+ "expressions": [
+  {
+   "file": "neutral.svg",
+   "label": "Neutral",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, smiling gently"
+  },
+  {
+   "file": "laughing.svg",
+   "label": "Laughing",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, laughing joyfully, eyes squeezed shut"
+  },
+  {
+   "file": "confused.svg",
+   "label": "Confused",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, confused, frowning, one eyebrow raised"
+  },
+  {
+   "file": "surprised.svg",
+   "label": "Surprised",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, surprised, mouth wide open, eyebrows raised"
+  },
+  {
+   "file": "sad.svg",
+   "label": "Sad",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, sad and disappointed, looking down"
+  },
+  {
+   "file": "angry.svg",
+   "label": "Annoyed",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, annoyed, arms crossed"
+  },
+  {
+   "file": "thinking.svg",
+   "label": "Thinking",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, thinking, hand on chin"
+  },
+  {
+   "file": "thumbsup.svg",
+   "label": "Thumbs up",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, giving a thumbs up, big smile"
+  },
+  {
+   "file": "waving.svg",
+   "label": "Waving",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, waving hello with one hand"
+  },
+  {
+   "file": "facepalm.svg",
+   "label": "Facepalm",
+   "prompt": "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration, facepalm, hand covering her face"
+  }
+ ],
+ "followups": [
+  {
+   "file": "fu_confused.svg",
+   "label": "Confused",
+   "prompt": "The same woman, same clothes and colors, but now confused, frowning, one eyebrow raised."
+  },
+  {
+   "file": "fu_laughing.svg",
+   "label": "Laughing",
+   "prompt": "The same woman, same clothes and colors, but now laughing joyfully, eyes squeezed shut."
+  },
+  {
+   "file": "fu_surprised.svg",
+   "label": "Surprised",
+   "prompt": "The same woman, same clothes and colors, but now surprised, mouth wide open, eyebrows raised."
+  }
+ ]
+}

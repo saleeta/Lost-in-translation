@@ -1,0 +1,271 @@
+/* Rig: animates espresso-generated characters using their labeled parts.
+   espresso puts every part in <g data-component-id> with a comment naming it ("eye", "eyebrow", "mouth", "hair"...).
+   We find those parts and drive them with the Web Animations API.
+
+   const ch = await Rig.mount(containerEl, 'assets/lab/neutral.svg');
+   ch.react('wrong');  ch.talk(1200);  ch.say('Wie bitte?');  ch.swap('assets/lab/confused.svg');
+
+   A Rive character can replace this later: anything with idle()/talk()/react()/say() works with the game. */
+(function(){
+  const HEAD  = /\b(hair|face|ears?|eyes?|eyebrows?|brows?|mouth|lips?|nose|nostrils?|cheeks?|headscarf|scarf|hat|cap|beard|mustache|glasses|chin|forehead|pupils?|iris|eyelids?|teeth|tongue)\b/i;
+  const EYE   = /\b(eyes?|pupils?|iris|eyelids?)\b/i;
+  const BROW  = /brow/i;
+  const MOUTH = /\b(mouth|lips?|teeth|tongue)\b/i;
+  const ARM   = /\b(arms?|forearms?|hands?|fingers?|thumbs?)\b/i;
+  const svgCache = {};
+
+  async function fetchSvg(url){
+    if(!svgCache[url]) svgCache[url] = fetch(url, {cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error(url+' '+r.status); return r.text(); });
+    return svgCache[url];
+  }
+  let uid = 0;
+  function parse(raw){
+    const m = raw.match(/<svg[\s\S]*<\/svg>/i); if(!m) throw new Error('no svg');
+    const p = 'r'+(++uid);
+    const doc = new DOMParser().parseFromString(m[0].replace(/id="component-/g,`id="${p}-c-`),'image/svg+xml');
+    const svg = doc.documentElement;
+    svg.querySelectorAll('script,foreignObject').forEach(n=>n.remove());
+    svg.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+    svg.querySelectorAll('g[data-component-id]').forEach(g=>{
+      const c = doc.createTreeWalker(g, NodeFilter.SHOW_COMMENT).nextNode();
+      if(c) g.setAttribute('data-label', c.nodeValue.trim());
+    });
+    svg.removeAttribute('width'); svg.removeAttribute('height');
+    return document.importNode(svg, true);
+  }
+
+  // wrap a part's children so a feature animation (blink, frown) can stack on top of the head animation
+  function inner(g){
+    if(g._inner) return g._inner;
+    const w = document.createElementNS('http://www.w3.org/2000/svg','g');
+    while(g.firstChild) w.appendChild(g.firstChild);
+    g.appendChild(w);
+    w.style.transformBox = 'fill-box'; w.style.transformOrigin = 'center';
+    return g._inner = w;
+  }
+  function union(els){
+    let x1=Infinity,y1=Infinity,x2=-Infinity,y2=-Infinity;
+    els.forEach(e=>{ try{ const b=e.getBBox(); if(!b.width&&!b.height) return; x1=Math.min(x1,b.x); y1=Math.min(y1,b.y); x2=Math.max(x2,b.x+b.width); y2=Math.max(y2,b.y+b.height);}catch(_){} });
+    return isFinite(x1) ? {x:x1,y:y1,w:x2-x1,h:y2-y1,cx:(x1+x2)/2} : null;
+  }
+
+  /* ---------- underlay: espresso leaves hairline gaps between shapes. On a plain background you never see them,
+     over a busy scene the background shows through. We copy every shape into a solid layer underneath,
+     expanded by a few units, so the character is fully opaque. The head copy moves with the head. ---------- */
+  function addUnderlay(svg, width=4){
+    const comps = [...svg.querySelectorAll('g[data-component-id]')]; if(!comps.length) return;
+    const parent = comps[0].parentNode;
+    const tones = comps.flatMap(c=>[...c.querySelectorAll('[fill]')].map(n=>n.getAttribute('fill')))
+      .filter(f=>/^#[0-9a-f]{6}$/i.test(f) && f.toLowerCase()!=='#000000').map(hex2hsl).sort((a,b)=>a[2]-b[2]);
+    const t = tones[Math.floor(tones.length*.15)] || [0,0,.2];
+    const color = hsl2hex(t[0], t[1], Math.min(t[2], .3));   // a dark tone taken from the drawing itself
+    const mk = kind => { const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('data-underlay', kind); g.setAttribute('fill', color); g.setAttribute('stroke', color);
+      g.setAttribute('stroke-width', width); g.setAttribute('stroke-linejoin', 'round'); return g; };
+    const head = mk('head'), body = mk('body');
+    comps.forEach(c=>{
+      const into = HEAD.test(c.dataset.label||'') ? head : body;
+      c.querySelectorAll('path,polygon,rect,circle,ellipse').forEach(p=>{
+        const q = p.cloneNode(false); q.removeAttribute('fill'); q.removeAttribute('stroke'); q.removeAttribute('id');
+        q.setAttribute('fill-rule','nonzero'); into.append(q);
+      });
+    });
+    parent.insertBefore(head, parent.firstChild);
+    parent.insertBefore(body, head);
+  }
+
+  function buildRig(svg){
+    const parts = [...svg.querySelectorAll('g[data-label]')];
+    const by = re => parts.filter(g=>re.test(g.dataset.label));
+    const head = by(HEAD), face = by(/\bface\b/i);
+    const headUnder = svg.querySelector('g[data-underlay=head]');
+    if(headUnder) head.push(headUnder);
+    const box = union(face.length ? face : head);
+    const r = {head, eyes:[], brows:[], mouth:[], arms:by(ARM), ok: !!box && head.length>0};
+    if(r.ok){
+      const px = box.cx, py = face.length ? box.y+box.h : box.y+box.h*.9;   // pivot at the chin/neck
+      head.forEach(g=>{ g.style.transformBox='view-box'; g.style.transformOrigin=`${px}px ${py}px`; });
+      r.eyes  = by(EYE).map(inner);
+      r.mouth = by(MOUTH).map(inner);
+      r.brows = by(BROW).map(g=>{ const i=inner(g); const b=union([g]); i._side = b && b.cx < px ? -1 : 1; return i; });
+      r.arms.forEach(g=>{ g.style.transformBox='fill-box'; g.style.transformOrigin='50% 100%'; });
+    }
+    r.counts = {head:head.length, eyes:r.eyes.length, brows:r.brows.length, mouth:r.mouth.length, arms:r.arms.length};
+    return r;
+  }
+
+  const A = (els, frames, opt) => els.forEach(e=>e.animate(frames, Object.assign({duration:700, easing:'ease-in-out'}, opt)));
+
+  async function mount(container, url, opts={}){
+    container.classList.add('rig');
+    const body = document.createElement('div'); body.className='rig-body';
+    const breathe = document.createElement('div'); breathe.className='rig-breathe';
+    body.append(breathe); container.append(body);
+    const bubble = document.createElement('div'); bubble.className='rig-bubble'; container.append(bubble);
+    let rig = null, blinkT = null, talkAnims = [], bubbleT = null;
+
+    async function load(u, fade){
+      const svg = parse(await fetchSvg(u));
+      if(opts.transform) await opts.transform(svg);
+      if(opts.underlay !== false) addUnderlay(svg);
+      // every drawing is stacked absolutely; the newest fades in ON TOP of the fully opaque previous one
+      // (never see-through), then ALL older drawings are removed, even if swaps overlapped
+      const olds = [...breathe.children].filter(n=>n.tagName.toLowerCase()==='svg');
+      svg.style.position='absolute'; svg.style.inset='0';
+      breathe.append(svg);
+      if(olds.length && fade){
+        svg.animate([{opacity:0},{opacity:1}],{duration:160}).onfinish=()=>{ if(breathe.lastElementChild===svg || svg.isConnected) olds.forEach(o=>o.remove()); };
+      } else olds.forEach(o=>o.remove());
+      await new Promise(r=>requestAnimationFrame(r));
+      rig = buildRig(svg);
+      api.url = u; api.rig = rig;
+      return rig;
+    }
+    function blinkLoop(){
+      clearTimeout(blinkT);
+      blinkT = setTimeout(()=>{ api.blink(); blinkLoop(); }, 2200 + Math.random()*3000);
+    }
+    const api = {
+      el: container, url, rig: null,
+      async swap(u){ if(u===api.url) return; await load(u, true); },
+      blink(){ if(rig?.eyes.length) A(rig.eyes, [{transform:'scaleY(1)'},{transform:'scaleY(.08)'},{transform:'scaleY(1)'}], {duration:170}); },
+      nod(){
+        if(rig?.ok) A(rig.head, [{transform:'none'},{transform:'translateY(9px) rotate(-2deg)'},{transform:'none'},{transform:'translateY(7px) rotate(-1deg)'},{transform:'none'}], {duration:800});
+        else api.bounce();
+      },
+      shake(){
+        if(rig?.ok) A(rig.head, [{transform:'none'},{transform:'rotate(-4deg)'},{transform:'rotate(3.5deg)'},{transform:'rotate(-2.5deg)'},{transform:'rotate(1.5deg)'},{transform:'none'}], {duration:750});
+        else body.animate([{transform:'none'},{transform:'translateX(-12px)'},{transform:'translateX(10px)'},{transform:'translateX(-6px)'},{transform:'none'}],{duration:500});
+      },
+      frown(){
+        if(!rig) return;
+        rig.brows.forEach(b=>b.animate([{transform:'none'},{transform:`translateY(4px) rotate(${-b._side*14}deg)`,offset:.2},{transform:`translateY(4px) rotate(${-b._side*14}deg)`,offset:.8},{transform:'none'}],{duration:1600}));
+        A(rig.mouth, [{transform:'none'},{transform:'scale(.8,.45)',offset:.2},{transform:'scale(.8,.45)',offset:.8},{transform:'none'}], {duration:1600});
+      },
+      happy(){
+        if(rig){
+          A(rig.brows, [{transform:'none'},{transform:'translateY(-7px)',offset:.2},{transform:'translateY(-7px)',offset:.8},{transform:'none'}], {duration:1400});
+          A(rig.mouth, [{transform:'none'},{transform:'scale(1.25,1.5)',offset:.2},{transform:'scale(1.25,1.5)',offset:.8},{transform:'none'}], {duration:1400});
+        }
+        api.bounce();
+      },
+      surprised(){
+        if(rig){
+          A(rig.brows, [{transform:'none'},{transform:'translateY(-12px)',offset:.15},{transform:'translateY(-12px)',offset:.8},{transform:'none'}], {duration:1500});
+          A(rig.eyes, [{transform:'none'},{transform:'scale(1.3)',offset:.15},{transform:'scale(1.3)',offset:.8},{transform:'none'}], {duration:1500});
+          A(rig.mouth, [{transform:'none'},{transform:'scale(1.1,2.1)',offset:.15},{transform:'scale(1.1,2.1)',offset:.8},{transform:'none'}], {duration:1500});
+        }
+        body.animate([{transform:'none'},{transform:'translateY(-14px) scale(1.02)',offset:.15},{transform:'none'}],{duration:600});
+      },
+      sad(){
+        if(rig?.ok){
+          rig.brows.forEach(b=>b.animate([{transform:'none'},{transform:`rotate(${b._side*12}deg)`,offset:.25},{transform:`rotate(${b._side*12}deg)`,offset:.8},{transform:'none'}],{duration:1800}));
+          A(rig.mouth, [{transform:'none'},{transform:'scale(.85,.55)',offset:.25},{transform:'scale(.85,.55)',offset:.8},{transform:'none'}], {duration:1800});
+          A(rig.head, [{transform:'none'},{transform:'translateY(8px) rotate(4deg)',offset:.25},{transform:'translateY(8px) rotate(4deg)',offset:.8},{transform:'none'}], {duration:1800});
+        }
+        body.animate([{transform:'none',filter:'none'},{transform:'translateY(6px)',filter:'saturate(.5)',offset:.25},{transform:'translateY(6px)',filter:'saturate(.5)',offset:.8},{transform:'none',filter:'none'}],{duration:1800});
+      },
+      wave(){
+        if(rig?.arms.length) A(rig.arms, [{transform:'none'},{transform:'rotate(-10deg)'},{transform:'rotate(8deg)'},{transform:'rotate(-8deg)'},{transform:'rotate(6deg)'},{transform:'none'}], {duration:1100});
+        else api.bounce();
+      },
+      bounce(){ body.animate([{transform:'none'},{transform:'translateY(-18px)'},{transform:'none'},{transform:'translateY(-7px)'},{transform:'none'}],{duration:650,easing:'ease-out'}); },
+      talk(ms=1500){
+        api.stopTalk();
+        if(rig?.mouth.length) talkAnims = rig.mouth.map(m=>m.animate([{transform:'scaleY(1)'},{transform:'scaleY(1.7)'},{transform:'scaleY(.7)'},{transform:'scaleY(1.4)'},{transform:'scaleY(1)'}],{duration:420,iterations:Infinity}));
+        if(rig?.ok) talkAnims.push(...rig.head.map(h=>h.animate([{transform:'none'},{transform:'rotate(1.5deg)'},{transform:'rotate(-1deg)'},{transform:'none'}],{duration:1300,iterations:Infinity})));
+        if(ms) setTimeout(api.stopTalk, ms);
+      },
+      stopTalk(){ talkAnims.forEach(a=>a.cancel()); talkAnims = []; },
+      say(text, kind='', ms=2200){
+        bubble.textContent = text; bubble.className = 'rig-bubble show ' + kind;
+        clearTimeout(bubbleT); bubbleT = setTimeout(()=>bubble.className='rig-bubble', ms);
+      },
+      hush(){ clearTimeout(bubbleT); bubble.className = 'rig-bubble'; },
+      // the two reactions the game uses
+      react(kind){
+        if(kind==='correct'){ api.nod(); api.happy(); }
+        else if(kind==='wrong'){ api.shake(); api.frown(); }
+        else if(api[kind]) api[kind]();
+      },
+      destroy(){ clearTimeout(blinkT); api.stopTalk(); container.replaceChildren(); },
+    };
+    await load(url);
+    if(opts.blink !== false) blinkLoop();
+    return api;
+  }
+
+  /* ---------- palette lock: keep a character's colors identical across expression drawings ---------- */
+  const SKIP_LOCK = /\b(mouth|lips?|teeth|tongue|eyes?|pupils?|iris|eyelids?|brows?|eyebrows?)\b/i;
+  const hex2hsl = h=>{ let r=parseInt(h.slice(1,3),16)/255,g=parseInt(h.slice(3,5),16)/255,b=parseInt(h.slice(5,7),16)/255;
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2; let s=0,hh=0;
+    if(mx!==mn){ const d=mx-mn; s=l>.5?d/(2-mx-mn):d/(mx+mn); hh = mx===r?(g-b)/d+(g<b?6:0) : mx===g?(b-r)/d+2 : (r-g)/d+4; hh/=6; }
+    return [hh,s,l]; };
+  const hsl2hex = (h,s,l)=>{ const f=n=>{ const k=(n+h*12)%12, a=s*Math.min(l,1-l); const c=l-a*Math.max(-1,Math.min(k-3,9-k,1)); return Math.round(c*255).toString(16).padStart(2,'0'); }; return '#'+f(0)+f(8)+f(4); };
+  const baseLabel = l => l.toLowerCase().replace(/\b(left|right|upper|lower|front|back)\b/g,'').trim();
+  function fills(g){ return [...g.querySelectorAll('[fill]')].map(n=>n.getAttribute('fill')).filter(f=>/^#[0-9a-f]{6}$/i.test(f)); }
+  // label -> {h,s,l} of the lightest main tone in the reference drawing
+  // only single-tone parts are safe to lock (multi-color parts like an apron would get flattened)
+  const LOCK_DEFAULT = /^(hair|beard|mustache)$/i;
+  function palette(svg, only=LOCK_DEFAULT){
+    const out = {};
+    svg.querySelectorAll('g[data-label]').forEach(g=>{
+      const k = baseLabel(g.dataset.label); if(SKIP_LOCK.test(k) || !only.test(k)) return;
+      const fs = fills(g).filter(f=>f.toLowerCase()!=='#000000'); if(!fs.length) return;
+      (out[k] = out[k] || []).push(...fs.map(hex2hsl));
+    });
+    Object.keys(out).forEach(k=>{ const a=out[k].sort((x,y)=>y[2]-x[2]); out[k] = a[Math.floor(a.length/2)]; });
+    return out;
+  }
+  function lockPalette(svg, ref){
+    // gather every node per label across ALL groups, so the label's own median tone is measured the same way as the reference
+    const byLabel = {};
+    svg.querySelectorAll('g[data-label]').forEach(g=>{
+      const k = baseLabel(g.dataset.label); if(!ref[k]) return;
+      g.querySelectorAll('[fill]').forEach(n=>{ const f=n.getAttribute('fill'); if(/^#[0-9a-f]{6}$/i.test(f) && f.toLowerCase()!=='#000000') (byLabel[k]=byLabel[k]||[]).push(n); });
+    });
+    Object.entries(byLabel).forEach(([k,nodes])=>{
+      const target = ref[k];
+      const hs = nodes.map(n=>hex2hsl(n.getAttribute('fill')));
+      const own = [...hs].sort((x,y)=>y[2]-x[2])[Math.floor(hs.length/2)];
+      nodes.forEach((n,i)=>{ const dl = hs[i][2]-own[2]; n.setAttribute('fill', hsl2hex(target[0], target[1], Math.max(0,Math.min(1,target[2]+dl)))); });
+    });
+  }
+  /* ---------- face alignment: scale/shift a drawing so its face sits exactly where the reference face is ---------- */
+  function measureFace(svg){
+    const tmp = document.createElement('div');
+    tmp.style.cssText = 'position:absolute;left:-9999px;top:0;width:1024px;height:688px;visibility:hidden';
+    document.body.append(tmp); tmp.append(svg);
+    // anchors, most reliable first: ear-to-ear span (the "face" part sometimes includes the neck), eye span, face width
+    const parts = [...svg.querySelectorAll('g[data-label]')];
+    const pick = re => parts.filter(g=>re.test(g.dataset.label));
+    const anchors = {};
+    const ears = pick(/\bears?\b/i), eyes = pick(/\beyes?\b/i), face = pick(/\bface\b/i);
+    const a = (name, els, min) => { if(els.length >= min){ const b = union(els); if(b && b.w > 20) anchors[name] = {cx:b.cx, cy:b.y+b.h/2, w:b.w}; } };
+    a('ear', ears, 2); a('eye', eyes, 2); a('face', face, 1);
+    svg.remove(); tmp.remove();
+    return anchors;
+  }
+  function alignFace(svg, ref){
+    if(!ref) return;
+    const mine = measureFace(svg);
+    const k = ['ear','eye','face'].find(k=>ref[k] && mine[k]); if(!k) return;
+    const R = ref[k], M = mine[k], s = R.w / M.w;
+    if(s < .5 || s > 2) return;   // anchor mismatch: leave the drawing alone rather than distort it
+    if(Math.abs(s-1) < .02 && Math.abs(M.cx-R.cx) < 4 && Math.abs(M.cy-R.cy) < 4) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    while(svg.firstChild) g.appendChild(svg.firstChild);
+    g.setAttribute('transform', `translate(${R.cx - M.cx*s} ${R.cy - M.cy*s}) scale(${s})`);
+    svg.appendChild(g);
+  }
+  async function faceFrom(url){ return measureFace(parse(await fetchSvg(url))); }
+  // everything a character needs to look identical across its expression set
+  async function consistency(neutralUrl){
+    const [ref, face] = await Promise.all([paletteFrom(neutralUrl), faceFrom(neutralUrl)]);
+    return svg => { lockPalette(svg, ref); alignFace(svg, face); };
+  }
+
+  async function paletteFrom(url, only){ return palette(parse(await fetchSvg(url)), only); }
+
+  window.Rig = { mount, fetchSvg, parse, palette, lockPalette, paletteFrom, alignFace, faceFrom, consistency, addUnderlay };
+})();

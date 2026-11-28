@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene Table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#15110d; --panel:#1f1914; --panel-2:#2a221b; --line:#3d3228;
+    --ink:#efe3cc; --muted:#a8977c; --accent:#d9a441; --accent-ink:#1b1408;
+    --danger:#c8553d; --detail:#8fb07a; --travel:#6fa3c9; --twist:#d9534f;
+    --stage-bg: radial-gradient(ellipse at center,#f3e8cf 0%,#e9dcc0 60%,#b9a57f 100%);
+    --style-filter: none;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font:17px/1.45 "EB Garamond",Georgia,serif;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:14px;padding:10px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  h1{font:700 20px "Cinzel",serif;letter-spacing:.08em;margin:0;color:var(--accent)}
+  header .sub{color:var(--muted);font-style:italic}
+  header .spacer{flex:1}
+  main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
+  @media (max-width:900px){main{grid-template-columns:1fr} aside{border-left:0;border-top:1px solid var(--line)}}
+
+  /* ---------- stage ---------- */
+  .stage-wrap{padding:20px;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+  #stage{position:relative;width:100%;max-height:100%;aspect-ratio:1024/688;background:var(--stage-bg);
+    border-radius:6px;box-shadow:0 0 0 1px #000,0 20px 60px #000a, inset 0 0 80px #0004;overflow:hidden;user-select:none;transition:background .8s}
+  #stage:fullscreen{border-radius:0}
+  #backdrop{position:absolute;inset:0;transition:opacity .8s}
+  #backdrop svg{width:100%;height:100%}
+  #backdrop svg, .layer svg{filter:var(--style-filter)}
+  .layer{position:absolute;transform:translate(-50%,-50%);cursor:grab;touch-action:none;animation:appear .9s cubic-bezier(.2,.8,.2,1)}
+  .layer svg{width:100%;height:auto;display:block}
+  .layer .shadow{filter:drop-shadow(0 6px 6px #0004)}
+  .layer.sel{outline:2px dashed var(--accent);outline-offset:4px}
+  .layer.dragging{cursor:grabbing}
+  .layer.twist .shadow{filter:drop-shadow(0 0 14px #ff3b2fcc) drop-shadow(0 0 4px #ff3b2f)}
+  .layer .tag{position:absolute;left:50%;bottom:-4px;transform:translate(-50%,100%);background:#1b1408d9;color:var(--ink);
+    font:600 12px "Cinzel",serif;letter-spacing:.05em;padding:1px 8px;border-radius:3px;white-space:nowrap}
+  @keyframes appear{from{opacity:0;transform:translate(-50%,-44%) scale(.92);filter:blur(6px)}to{opacity:1}}
+  .pending{position:absolute;transform:translate(-50%,-50%);padding:6px 12px;border-radius:999px;
+    background:#1b1408cc;color:var(--ink);font-size:14px;font-style:italic;white-space:nowrap;max-width:40%;
+    overflow:hidden;text-overflow:ellipsis;animation:pulse 1.4s ease-in-out infinite;pointer-events:none;z-index:5}
+  @keyframes pulse{50%{opacity:.45}}
+  #empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+    color:#6b5a40;font-style:italic;padding:40px;font-size:20px}
+  #caption{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);max-width:80%;text-align:center;z-index:6;
+    background:#120d09d9;color:var(--ink);padding:8px 18px;border-radius:6px;font-size:19px;font-style:italic;
+    opacity:0;transition:opacity .6s;pointer-events:none}
+  #caption.show{opacity:1}
+  #caption b{font:700 12px "Cinzel",serif;letter-spacing:.15em;display:block;font-style:normal}
+  #stage.twisting{animation:shake .6s}
+  #stage::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 160px #ff2a1a;opacity:0;transition:opacity 1.2s}
+  #stage.twisting::after{opacity:.9;transition:opacity .1s}
+  @keyframes shake{20%{transform:translate(-8px,3px)}40%{transform:translate(7px,-4px)}60%{transform:translate(-5px,2px)}80%{transform:translate(3px,-1px)}}
+  #tip{position:fixed;pointer-events:none;background:#1b1408;color:var(--ink);padding:3px 9px;border-radius:4px;
+    font-size:14px;border:1px solid var(--line);display:none;z-index:99}
+
+  /* ---------- sidebar ---------- */
+  aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+  .section{padding:14px 16px;border-bottom:1px solid var(--line)}
+  .section h2{font:500 13px "Cinzel",serif;letter-spacing:.12em;color:var(--muted);margin:0 0 8px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+  .section h2 .grow{flex:1}
+  textarea,input,select{width:100%;background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit}
+  textarea{min-height:100px;resize:vertical}
+  textarea:focus,input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  button{font:600 14px "EB Garamond",serif;background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  button.small{padding:2px 8px;font-size:13px}
+  label.check{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:15px}
+  label.check input{width:auto}
+  .hint{color:var(--muted);font-size:14px;margin-top:6px}
+  .scroll{overflow:auto;min-height:0}
+  .truths{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:14px}
+  .chip i{color:var(--muted);font-style:normal;margin-right:4px}
+  .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .modes button{padding:8px 4px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+  .modes button small{font-weight:400;color:var(--muted);font-size:12px;margin-top:2px}
+  .modes button[data-mode=detail].on{border-color:var(--detail);box-shadow:inset 0 0 0 1px var(--detail);color:var(--detail)}
+  .modes button[data-mode=travel].on{border-color:var(--travel);box-shadow:inset 0 0 0 1px var(--travel);color:var(--travel)}
+  .modes button[data-mode=twist].on{border-color:var(--twist);box-shadow:inset 0 0 0 1px var(--twist);color:var(--twist)}
+  .turnline{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin:8px 0 6px}
+  #log .entry{margin:0 0 10px;padding-left:10px;border-left:2px solid var(--line)}
+  #log .entry .h{font:600 11px "Cinzel",serif;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+  #log .entry.travel{border-color:var(--travel)} #log .entry.travel .h{color:var(--travel)}
+  #log .entry.twist{border-color:var(--twist)} #log .entry.twist .h{color:var(--twist)}
+  #log .entry.detail{border-color:var(--detail)} #log .entry.detail .h{color:var(--detail)}
+  #log .entry.setup{border-color:var(--accent)} #log .entry.setup .h{color:var(--accent)}
+  #log .entry p{margin:2px 0}
+  #layers{list-style:none;margin:0;padding:0}
+  #layers li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid #2f271f;font-size:15px}
+  #layers li .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+  #layers li.sel .name{color:var(--accent)}
+  #layers li .st{font-size:12px;color:var(--muted)}
+  #layers li .st.err{color:var(--danger)}
+  kbd{font:12px ui-monospace,monospace;background:var(--panel-2);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+
+  /* ---------- setup ---------- */
+  #setup{position:fixed;inset:0;background:#0b0907e6;display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:30px 16px}
+  #setup[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:820px;width:100%;padding:24px 28px;box-shadow:0 30px 80px #000}
+  .card h2{font:700 24px "Cinzel",serif;color:var(--accent);margin:0 0 2px;letter-spacing:.05em}
+  .card .lead{color:var(--muted);font-style:italic;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+  .field label{display:block;font:600 12px "Cinzel",serif;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+  .field.full{grid-column:1/-1}
+  .styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+  .style-opt{border:1px solid var(--line);border-radius:8px;padding:0;overflow:hidden;background:var(--panel-2);text-align:left}
+  .style-opt.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+  .style-opt .sw{height:54px;display:flex;align-items:center;justify-content:center}
+  .style-opt .sw svg{height:44px;width:auto}
+  .style-opt span{display:block;padding:4px 8px;font-size:14px}
+  .card .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="watercolor"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4"/>
+    <feDisplacementMap in="SourceGraphic" scale="7"/><feGaussianBlur stdDeviation="0.7"/></filter>
+  <filter id="sketch"><feTurbulence type="turbulence" baseFrequency="0.9" numOctaves="1" seed="2"/>
+    <feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+</svg>
+
+<header>
+  <h1>Scene Table</h1><span class="sub" id="campaignName">the GM speaks, the world draws itself</span>
+  <span class="spacer"></span>
+  <button id="editWorldBtn">World truths</button>
+  <button id="fullBtn">Player view</button>
+</header>
+
+<main>
+  <div class="stage-wrap">
+    <div id="stage">
+      <div id="backdrop"></div>
+      <div id="empty">Set the world truths to begin.</div>
+      <div id="caption"></div>
+    </div>
+  </div>
+  <aside>
+    <div class="section">
+      <h2><span class="grow">World truths</span><button class="small" id="editWorldBtn2">Edit</button></h2>
+      <div class="truths" id="truths"></div>
+    </div>
+    <div class="section">
+      <div class="modes" id="modes">
+        <button data-mode="detail" class="on">🔍 Detail<small>add to the scene</small></button>
+        <button data-mode="travel">🧭 Travel<small>go somewhere new</small></button>
+        <button data-mode="twist">⚡ Twist<small>something happens</small></button>
+      </div>
+      <div class="turnline"><span id="turnLabel">Turn 1</span><span id="queueLabel"></span></div>
+      <textarea id="narr"></textarea>
+      <div class="row">
+        <button class="primary" id="sendBtn">End turn <kbd>Enter</kbd></button>
+        <label class="check"><input type="checkbox" id="live" checked> Draw as I type</label>
+      </div>
+      <div class="hint" id="modeHint"></div>
+    </div>
+    <div class="section scroll" style="flex:1.1">
+      <h2>On the scene</h2>
+      <ul id="layers"></ul>
+    </div>
+    <div class="section scroll" style="flex:1">
+      <h2>Story so far</h2>
+      <div id="log"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="setup" hidden>
+  <form class="card" id="setupForm" autocomplete="off">
+    <h2>World Truths</h2>
+    <p class="lead">These hold for the whole session. Every picture is drawn inside this world.</p>
+    <div class="grid">
+      <div class="field"><label for="w-name">Campaign name</label><input id="w-name" placeholder="The Ashen Crown"></div>
+      <div class="field"><label for="w-era">Era</label>
+        <input id="w-era" list="eras" placeholder="medieval">
+        <datalist id="eras"><option>ancient bronze age</option><option>viking age</option><option>medieval</option><option>renaissance</option>
+          <option>age of sail</option><option>steampunk victorian</option><option>wild west</option><option>modern day</option><option>far future</option></datalist></div>
+      <div class="field full"><label for="w-region">Where in the world</label><input id="w-region" placeholder="a frost-bitten northern kingdom of fjords and pine forests"></div>
+      <div class="field full"><label>Art style</label><div class="styles" id="styleOpts"></div></div>
+      <div class="field"><label for="w-tone">Tone</label>
+        <select id="w-tone"><option value="">neutral</option><option>heroic</option><option>grim and dark</option><option>whimsical</option><option>eerie</option><option>epic</option></select></div>
+      <div class="field"><label for="w-truths">World rules (GM notes)</label><input id="w-truths" placeholder="magic is rare and feared; the sun hasn't risen in a year"></div>
+      <div class="field full"><label for="w-party">The party: one adventurer per line (name, description)</label>
+        <textarea id="w-party" rows="4" placeholder="Brakka, stout dwarf fighter with a war axe&#10;Lirael, elf ranger with a longbow&#10;Fen, halfling rogue in a dark cloak"></textarea></div>
+      <div class="field full"><label for="w-start">Opening scene: where does the story begin?</label>
+        <input id="w-start" placeholder="A village square at dusk"></div>
+    </div>
+    <div class="actions">
+      <button type="button" id="exampleBtn">Fill an example</button>
+      <button type="button" id="cancelSetup">Cancel</button>
+      <button type="submit" class="primary" id="beginBtn">Begin the adventure</button>
+    </div>
+  </form>
+</div>
+<div id="tip"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), backdrop = $('#backdrop'), narr = $('#narr');
+
+/* ================= art styles: applied to every drawing so the look stays consistent ================= */
+const STYLES = {
+  storybook: {label:'Storybook', prompt:'storybook illustration', filter:'none',
+    bg:'radial-gradient(ellipse at center,#f3e8cf 0%,#e9dcc0 60%,#b9a57f 100%)'},
+  watercolor:{label:'Watercolor', prompt:'soft watercolor painting', filter:'url(#watercolor) saturate(.8) brightness(1.05)',
+    bg:'radial-gradient(ellipse at center,#fbf8f1 0%,#efe9dc 70%,#d6ccb6 100%)'},
+  ink:       {label:'Ink etching', prompt:'black ink etching', filter:'url(#sketch) grayscale(1) contrast(1.35)',
+    bg:'radial-gradient(ellipse at center,#f7f3ea 0%,#ebe4d4 70%,#cfc5ae 100%)'},
+  sepia:     {label:'Old map sepia', prompt:'antique engraving', filter:'sepia(.9) contrast(1.05) saturate(1.1)',
+    bg:'radial-gradient(ellipse at center,#efdcb5 0%,#dcc28f 70%,#a98852 100%)'},
+  moonlit:   {label:'Moonlit', prompt:'night scene', filter:'grayscale(.55) brightness(.72) sepia(.35) hue-rotate(185deg) saturate(1.6)',
+    bg:'radial-gradient(ellipse at 50% 20%,#30406b 0%,#141c33 60%,#070a14 100%)'},
+  neon:      {label:'Neon', prompt:'neon lit', filter:'saturate(2.2) contrast(1.25) drop-shadow(0 0 5px #ff3df5aa)',
+    bg:'radial-gradient(ellipse at center,#2a0f3d 0%,#12081f 65%,#050208 100%)'},
+};
+const SWATCH = `<svg viewBox="0 0 60 44"><path d="M2 40 L18 14 L28 26 L38 8 L58 40Z" fill="#6b8f4e"/><circle cx="48" cy="10" r="6" fill="#e8b84a"/><path d="M2 40 L58 40 L58 44 L2 44Z" fill="#7a5a38"/><rect x="24" y="28" width="9" height="12" fill="#b0503a"/></svg>`;
+
+/* ================= world truths (kept in this browser only) ================= */
+const EXAMPLE = {name:'The Ashen Crown', era:'medieval', region:'a frost-bitten northern kingdom of fjords and pine forests',
+  style:'watercolor', tone:'epic', truths:'magic is rare and feared; wolves speak to the chosen',
+  party:'Brakka, stout dwarf fighter with a war axe\nLirael, elf ranger with a longbow\nFen, halfling rogue in a dark cloak',
+  start:'A snowy village square at dusk'};
+let world = null;
+try { world = JSON.parse(localStorage.getItem('sceneTable.world')||'null'); } catch(e){}
+function saveWorld(){ try{ localStorage.setItem('sceneTable.world', JSON.stringify(world)); }catch(e){} }
+function party(){ return (world?.party||'').split('\n').map(s=>s.trim()).filter(Boolean).map(line=>{
+  const m = line.match(/^([^,:—–-]{1,24})[,:—–-]\s*(.+)$/);
+  return m ? {name:m[1].trim(), desc:m[2].trim()} : {name:line.split(/\s+/)[0], desc:line};
+});}
+
+function applyStyle(){
+  const s = STYLES[world?.style] || STYLES.storybook;
+  document.documentElement.style.setProperty('--style-filter', s.filter);
+  document.documentElement.style.setProperty('--stage-bg', s.bg);
+}
+function renderTruths(){
+  const t = $('#truths'); t.replaceChildren();
+  if(!world) return;
+  const chips = [['era',world.era],['place',world.region],['style',STYLES[world.style]?.label],['tone',world.tone],
+    ['party',party().map(p=>p.name).join(', ')],['rules',world.truths]];
+  chips.filter(c=>c[1]).forEach(([k,v])=>{ const c=document.createElement('span'); c.className='chip'; c.innerHTML=`<i>${k}</i>`; c.append(v); t.append(c); });
+  $('#campaignName').textContent = world.name || 'the GM speaks, the world draws itself';
+}
+
+/* prompt building: era/place/style are appended to every request */
+function promptFor(kind, text){
+  const s = STYLES[world.style] || STYLES.storybook;
+  const era = world.era ? `${world.era} era` : '';
+  const tone = world.tone ? `${world.tone} mood` : '';
+  const parts = kind==='backdrop' ? [text, world.region, era, 'wide landscape view', s.prompt, tone]
+              : kind==='party'    ? [text, 'full body character', era, s.prompt]
+              :                     [text, era, s.prompt];
+  return parts.filter(Boolean).join(', ');
+}
+
+/* ================= drawing queue ================= */
+const MAX_PARALLEL = 3; let running = 0; const queue = [];
+function enqueue(job){ queue.push(job); pump(); }
+function pump(){
+  while(running < MAX_PARALLEL && queue.length){
+    const job = queue.shift(); running++;
+    fetch('/api/draw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:job.prompt})})
+      .then(r=>r.json()).then(d=>{ if(d.error) throw new Error(d.error); job.done(d.svg); })
+      .catch(e=>job.fail(e)).finally(()=>{running--; pump(); queueLabel();});
+  }
+  queueLabel();
+}
+function queueLabel(){ const n = running+queue.length; $('#queueLabel').textContent = n ? `✎ drawing ${n}…` : ''; }
+
+function cleanSvg(raw, prefix){
+  const m = raw.match(/<svg[\s\S]*<\/svg>/i); if(!m) throw new Error('no svg in response');
+  const doc = new DOMParser().parseFromString(m[0].replace(/id="component-/g,`id="${prefix}-c-`),'image/svg+xml');
+  const svg = doc.documentElement;
+  if(svg.nodeName !== 'svg') throw new Error('bad svg');
+  svg.querySelectorAll('script,foreignObject').forEach(n=>n.remove());
+  svg.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+  svg.querySelectorAll('g[data-component-id]').forEach(g=>{
+    const c = doc.createTreeWalker(g, NodeFilter.SHOW_COMMENT).nextNode();
+    if(c) g.setAttribute('data-label', c.nodeValue.trim());
+  });
+  svg.removeAttribute('width'); svg.removeAttribute('height');
+  return document.importNode(svg,true);
+}
+
+/* ================= placement heuristics ================= */
+let slot = 0; const SLOTS=[50,26,74,38,62,14,86];
+function place(t, kind){
+  t = t.toLowerCase(); let x, y = 62, w = 28;
+  if(/\b(left|west)\b/.test(t)) x = 20;
+  else if(/\b(right|east)\b/.test(t)) x = 80;
+  else if(/\b(center|centre|middle)\b/.test(t)) x = 50;
+  else if(/\bcorner\b/.test(t)) x = slot++ % 2 ? 12 : 88;
+  else x = kind==='twist' ? 50 : SLOTS[slot++ % SLOTS.length];
+  if(/\b(sky|moon|sun|stars?|clouds?|above|overhead|flying|flies|soars?|hangs?|ceiling|mounted)\b/.test(t)){ y = 22; w = 22; }
+  else if(/\b(far|distance|distant|horizon|background|beyond)\b/.test(t)){ y = 40; w = 18; }
+  else if(/\b(foreground|in front|before you|at your feet|nearby|close)\b/.test(t)){ y = 72; w = 36; }
+  if(/\b(huge|giant|massive|enormous|dragon|castle|tower|tree|ship|wall|gate|army)\b/.test(t)) w *= 1.5;
+  if(/\b(tiny|small|little|rat|coin|candle|key|bottle|cup|tankard|skull|letter|ring)\b/.test(t)) w *= .6;
+  if(kind==='twist'){ w *= 1.35; y = Math.min(y, 55); }
+  return {x, y, w:Math.min(w,75)};
+}
+
+/* ================= narration parsing ================= */
+function clauses(text){
+  return text.split(/(?<=[.!?;])\s+|\n+/).flatMap(s=>{
+      const out = [];
+      for(const part of s.split(/,\s+(?=(?:a|an|the|some|two|three|several|and|its|his|her)\b)/i)){
+        const prev = out[out.length-1];
+        if(prev && /^(on|in|at|to|by|near|behind|beside|above|below|under|across|beyond|from|toward|towards)\b/i.test(prev) && prev.split(/\s+/).length <= 5)
+          out[out.length-1] = prev + ', ' + part;
+        else out.push(part);
+      }
+      return out;
+    })
+    .map(s=>s.replace(/^(and|then|now|suddenly|meanwhile|but)\s+/i,'').replace(/[.!?;,\s]+$/,'').trim())
+    .filter(s=>s.split(/\s+/).length >= 2);
+}
+
+/* ================= turns ================= */
+let turn = 1, mode = 'detail', turnEntry = null, turnHasBackdrop = false, committed = 0;
+const HINTS = {
+  detail:'Describe what the party sees. Every sentence becomes a new thing on the scene. Place things with <i>left, right, far, above, in front</i>.',
+  travel:'Describe where the party goes. The first sentence becomes the new place; the party comes along, everything else is cleared.',
+  twist:'Something happens! The first thing you describe bursts onto the scene, big and glowing.',
+};
+const PLACEHOLDERS = {
+  detail:'An old stone well stands in the center. A raven watches from the far left…',
+  travel:'The road climbs to a ruined watchtower on a cliff. Wind howls through its broken arches…',
+  twist:'A huge frost troll smashes through the ice! …',
+};
+function setMode(m){
+  mode = m;
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on', b.dataset.mode===m));
+  $('#modeHint').innerHTML = HINTS[m]; narr.placeholder = PLACEHOLDERS[m];
+}
+function logEntry(kind, title){
+  const e = document.createElement('div'); e.className = 'entry '+kind;
+  const h = document.createElement('div'); h.className='h'; h.textContent = title; e.append(h);
+  $('#log').prepend(e); return e;
+}
+
+function narrate(text){
+  text = text.trim(); if(!text || !world) return;
+  if(!turnEntry) turnEntry = logEntry(mode, `Turn ${turn} · ${{detail:'Detail',travel:'Travel',twist:'Twist'}[mode]}`);
+  const p = document.createElement('p'); p.textContent = text; turnEntry.append(p);
+  showCaption(text, mode);
+  const parts = clauses(text);
+  if(mode==='travel' && !turnHasBackdrop && parts.length){ setBackdrop(parts.shift()); turnHasBackdrop = true; }
+  if(mode==='twist'){
+    stage.classList.remove('twisting'); void stage.offsetWidth; stage.classList.add('twisting');
+    setTimeout(()=>stage.classList.remove('twisting'), 1300);
+    if(parts.length) addObject(parts.shift(), 'twist');
+  }
+  parts.forEach(t=>addObject(t,'object'));
+}
+function endTurn(){
+  const rest = narr.value.slice(committed);
+  if(rest.trim()) narrate(rest);
+  narr.value=''; committed = 0;
+  if(turnEntry){ turn++; turnEntry = null; turnHasBackdrop = false; $('#turnLabel').textContent = `Turn ${turn}`; setMode('detail'); }
+}
+let capTimer;
+function showCaption(text, kind){
+  const c = $('#caption'); c.replaceChildren();
+  const b = document.createElement('b'); b.textContent = {detail:'', travel:'— A new place —', twist:'— Twist —'}[kind] || '';
+  b.style.color = kind==='twist' ? 'var(--twist)' : 'var(--travel)';
+  if(b.textContent) c.append(b);
+  c.append(text); c.classList.add('show');
+  clearTimeout(capTimer); capTimer = setTimeout(()=>c.classList.remove('show'), 7000);
+}
+
+/* ================= layers ================= */
+let layers = [], uid = 0, selected = null;
+function setBackdrop(text){
+  $('#empty').style.display='none';
+  layers.filter(L=>L.kind!=='party').forEach(L=>{ L.el?.remove(); L.pend?.remove(); });
+  layers = layers.filter(L=>L.kind==='party'); slot = 0; selected = null;
+  backdrop.style.opacity = .25;
+  const L = entry(text,'backdrop');
+  enqueue({prompt:promptFor('backdrop',text),
+    done:svg=>{ if(!layers.includes(L)) return; backdrop.replaceChildren(cleanSvg(svg,'bg')); backdrop.style.opacity = 1; L.status='ready'; renderList(); },
+    fail:e=>{ backdrop.style.opacity = 1; L.status='error'; L.err=e.message; renderList(); }});
+}
+function addObject(text, kind, pos, name){
+  $('#empty').style.display='none';
+  const L = entry(text, kind); Object.assign(L, pos || place(text, kind)); L.name = name;
+  const pend = document.createElement('div'); pend.className='pending'; pend.textContent='drawing: '+(name||text);
+  pend.style.left=L.x+'%'; pend.style.top=L.y+'%'; stage.append(pend); L.pend = pend;
+  drawLayer(L);
+}
+function drawLayer(L, reroll){
+  L.status='drawing…'; renderList();
+  const base = promptFor(L.kind==='party' ? 'party' : 'object', L.text);
+  enqueue({prompt: base + (reroll ? `, variation ${reroll}` : ''),
+    done:svg=>{
+      if(!layers.includes(L)) return;
+      L.pend?.remove(); L.pend=null;
+      const el = L.el || document.createElement('div');
+      el.className = 'layer' + (L.kind==='twist' ? ' twist' : '');
+      const wrap = document.createElement('div'); wrap.className='shadow'; wrap.append(cleanSvg(svg,'L'+L.id));
+      el.replaceChildren(wrap);
+      if(L.name){ const t=document.createElement('div'); t.className='tag'; t.textContent=L.name; el.append(t); }
+      if(!L.el){ L.el = el; stage.insertBefore(el, $('#caption')); wire(L); }
+      position(L); L.status='ready'; renderList();
+    },
+    fail:e=>{ L.pend?.remove(); L.pend=null; L.status='error'; L.err=e.message; renderList(); }});
+}
+function entry(text,kind){ const L={id:++uid,text,kind,status:'drawing…'}; layers.push(L); renderList(); return L; }
+function position(L){ if(L.el) Object.assign(L.el.style,{left:L.x+'%',top:L.y+'%',width:L.w+'%'}); }
+function removeLayer(L){ L.el?.remove(); L.pend?.remove(); layers = layers.filter(x=>x!==L); if(selected===L) selected=null; renderList(); }
+function select(L){ selected=L; layers.forEach(x=>x.el?.classList.toggle('sel',x===L)); renderList(); }
+
+function wire(L){
+  const el = L.el;
+  el.addEventListener('pointerdown',e=>{
+    select(L); el.setPointerCapture(e.pointerId); el.classList.add('dragging');
+    stage.insertBefore(el, $('#caption'));
+    const r = stage.getBoundingClientRect(), sx=e.clientX, sy=e.clientY, ox=L.x, oy=L.y;
+    const move = ev=>{ L.x = ox + (ev.clientX-sx)/r.width*100; L.y = oy + (ev.clientY-sy)/r.height*100; position(L); };
+    const up = ()=>{ el.classList.remove('dragging'); el.removeEventListener('pointermove',move); el.removeEventListener('pointerup',up); };
+    el.addEventListener('pointermove',move); el.addEventListener('pointerup',up);
+  });
+  el.addEventListener('wheel',e=>{ e.preventDefault(); L.w = Math.max(4,Math.min(100,L.w*(e.deltaY<0?1.08:.92))); position(L); },{passive:false});
+}
+const tip = $('#tip');
+stage.addEventListener('mousemove',e=>{
+  const g = e.target.closest?.('g[data-label]');
+  if(!g){ tip.style.display='none'; return; }
+  tip.textContent = g.dataset.label; tip.style.display='block';
+  tip.style.left = e.clientX+14+'px'; tip.style.top = e.clientY+14+'px';
+});
+stage.addEventListener('mouseleave',()=>tip.style.display='none');
+stage.addEventListener('pointerdown',e=>{ if(e.target===stage||backdrop.contains(e.target)) select(null); });
+document.addEventListener('keydown',e=>{
+  if((e.key==='Delete'||e.key==='Backspace') && selected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) removeLayer(selected);
+});
+
+function renderList(){
+  const ul = $('#layers'); ul.replaceChildren();
+  const icon = {backdrop:'🏞', party:'🛡', twist:'⚡', object:''};
+  layers.forEach(L=>{
+    const li = document.createElement('li'); if(L===selected) li.className='sel';
+    const n = document.createElement('span'); n.className='name'; n.textContent=`${icon[L.kind]} ${L.name||L.text}`.trim(); n.title=L.err||L.text;
+    const st = document.createElement('span'); st.className='st'+(L.status==='error'?' err':''); st.textContent=L.status==='ready'?'':L.status;
+    li.append(n,st);
+    if(L.kind!=='backdrop'){
+      const rr=document.createElement('button'); rr.className='small'; rr.textContent='↻'; rr.title='Redraw'; rr.onclick=()=>drawLayer(L, L.rerolls=(L.rerolls||0)+1);
+      const rm=document.createElement('button'); rm.className='small'; rm.textContent='✕'; rm.title='Remove'; rm.onclick=()=>removeLayer(L);
+      n.onclick=()=>L.el&&select(L); li.append(rr,rm);
+    }
+    ul.append(li);
+  });
+}
+
+/* ================= narration input ================= */
+narr.addEventListener('input',()=>{
+  if(narr.value.length < committed) committed = narr.value.length;
+  if(!$('#live').checked) return;
+  const t = narr.value; const re = /[.!?](?=\s)/g; let m, last=-1;
+  while((m = re.exec(t))) last = m.index+1;
+  if(last > committed){ narrate(t.slice(committed,last)); committed = last; }
+});
+narr.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); endTurn(); } });
+$('#sendBtn').onclick = endTurn;
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{ setMode(b.dataset.mode); narr.focus(); });
+$('#fullBtn').onclick = ()=> stage.requestFullscreen?.();
+
+/* ================= setup form ================= */
+let chosenStyle = 'storybook';
+function buildStyleOpts(){
+  const box = $('#styleOpts'); box.replaceChildren();
+  Object.entries(STYLES).forEach(([k,s])=>{
+    const b = document.createElement('button'); b.type='button'; b.className='style-opt'+(k===chosenStyle?' on':'');
+    b.innerHTML = `<div class="sw" style="background:${s.bg}">${SWATCH}</div><span>${s.label}</span>`;
+    b.querySelector('svg').style.filter = s.filter;
+    b.onclick = ()=>{ chosenStyle = k; buildStyleOpts(); };
+    box.append(b);
+  });
+}
+function fillForm(w){
+  $('#w-name').value=w.name||''; $('#w-era').value=w.era||''; $('#w-region').value=w.region||''; $('#w-tone').value=w.tone||'';
+  $('#w-truths').value=w.truths||''; $('#w-party').value=w.party||''; $('#w-start').value=w.start||'';
+  chosenStyle = w.style||'storybook'; buildStyleOpts();
+}
+function openSetup(){
+  fillForm(world||{}); $('#setup').hidden = false;
+  $('#cancelSetup').style.display = world ? '' : 'none';
+  $('#beginBtn').textContent = started ? 'Save world truths' : 'Begin the adventure';
+  $('#w-name').focus();
+}
+let started = false;
+$('#exampleBtn').onclick = ()=>fillForm(EXAMPLE);
+$('#cancelSetup').onclick = ()=>{ $('#setup').hidden = true; };
+$('#editWorldBtn').onclick = $('#editWorldBtn2').onclick = openSetup;
+$('#setupForm').onsubmit = e=>{
+  e.preventDefault();
+  const prevParty = world?.party;
+  world = {name:$('#w-name').value.trim(), era:$('#w-era').value.trim(), region:$('#w-region').value.trim(), style:chosenStyle,
+           tone:$('#w-tone').value, truths:$('#w-truths').value.trim(), party:$('#w-party').value.trim(), start:$('#w-start').value.trim()};
+  saveWorld(); applyStyle(); renderTruths(); $('#setup').hidden = true;
+  if(!started){ begin(); }
+  else {
+    const e2 = logEntry('setup','World truths updated'); const p=document.createElement('p'); p.textContent='Art style, era and place apply to everything drawn from now on.'; e2.append(p);
+    if(world.party !== prevParty) drawParty();
+  }
+};
+function drawParty(){
+  layers.filter(L=>L.kind==='party').forEach(removeLayer);
+  const ps = party(), n = ps.length, step = Math.min(12, 70/Math.max(n,1));
+  ps.forEach((p,i)=> addObject(p.desc, 'party', {x: 10 + i*step, y: 78, w: 11}, p.name));
+}
+function begin(){
+  started = true;
+  const e = logEntry('setup', world.name || 'The adventure begins');
+  [['Era',world.era],['Place',world.region],['Style',STYLES[world.style].label],['Party',party().map(p=>p.name).join(', ')],['Rules',world.truths]]
+    .filter(x=>x[1]).forEach(([k,v])=>{ const p=document.createElement('p'); p.textContent=`${k}: ${v}`; e.append(p); });
+  setBackdrop(world.start || world.region || 'an open landscape');
+  drawParty();
+  if(world.start) showCaption(world.start, 'travel');
+  setMode('detail'); narr.focus();
+}
+
+/* ================= boot ================= */
+setMode('detail'); buildStyleOpts();
+if(world){ applyStyle(); renderTruths(); }
+openSetup();
+</script>
+</body>
+</html>
