@@ -91,6 +91,18 @@
       }
       last.querySelector('span').textContent += text;
       box.scrollTop = box.scrollHeight;
+      this.mirrorChat(who, last.querySelector('span').textContent);
+    }
+    // the shared transcript overlay (#chatlog), one line per turn, updated as she/you speak
+    mirrorChat(who, full){
+      const log = $('#chatlog'); if(!log) return;
+      const key = who + ':' + this.turnId;
+      let line = log.querySelector(`[data-live="${key}"]`);
+      if(!line){ line = document.createElement('div'); line.className = 'chat-line live' + (who === 'you' ? ' you' : ''); line.dataset.live = key;
+        const b = document.createElement('b'); b.textContent = who === 'you' ? 'Du' : 'Frau Krüger'; line.append(b, document.createElement('span')); log.append(line); }
+      line.querySelector('span').textContent = full;
+      while(log.children.length > 60) log.firstChild.remove();
+      log.scrollTop = log.scrollHeight;
     }
     status(t){ const s = $('#liveStatus'); if(s) s.textContent = t; }
     renderList(){
