@@ -61,7 +61,16 @@
     meter.style.setProperty('--health-fill', `${100 * run.hearts / max}%`);
     meter.style.setProperty('--health-tick', `${100 / max}%`);
     meter.classList.toggle('is-low', run.hearts <= 2);
-    if(anim && run.hearts < previous) hurtSound();
+    if(anim && run.hearts < previous){ hurtSound(); lossFx('heart', run.hearts - previous); }
+  }
+  // every loss is seen and heard: the bar flashes red and shakes, a red "−1" floats off it
+  function lossFx(kind, n, reason){
+    const host = kind === 'heart' ? $('#hearts') : $('#xp'); if(!host) return;
+    host.classList.remove('is-hurt'); void host.offsetWidth; host.classList.add('is-hurt');
+    setTimeout(()=>host.classList.remove('is-hurt'), 700);
+    const f = el('span', 'float loss', (kind==='heart' ? '−' + Math.abs(n) + ' ♥' : '−' + Math.abs(n) + ' XP') + (reason ? ' · ' + reason : ''));
+    host.append(f); setTimeout(()=>f.remove(), 1500);
+    if(kind !== 'heart') hurtSound();
   }
   function renderXp(gain){
     const x = $('#xp'); setHTML(x, html`${run.xp}<small>XP</small>`);
@@ -201,7 +210,7 @@
             return;
           case 'correct':
             if(v.choice){ const b = [...body.querySelectorAll('.choices button')].find(x=>x.textContent===v.choice.t && !x.disabled); if(b){ b.click(); return; } }
-            if(v.xpDelta && ctx.mode==='lesson'){ run.xp = Math.max(0, run.xp + v.xpDelta); }
+            if(v.xpDelta && ctx.mode==='lesson'){ run.xp += v.xpDelta; }
             if(v.line){ contract.react(npc, v.expr); contract.showLine(npc, v.line); }
             await onRight((step.type==='tiles' ? step.say || step.answer + '.' : heard.replace(/[.!?]*$/,'') + '.'));
             return;
@@ -217,7 +226,7 @@
             if(opts.auto) startTalk(true);
             return;
           case 'deviation':
-            if(ctx.mode==='lesson'){ run.xp = Math.max(0, run.xp + v.xpDelta); }
+            if(ctx.mode==='lesson' && v.xpDelta){ run.xp += v.xpDelta; lossFx('xp', v.xpDelta, v.reason==='silly' ? 'that makes no sense here' : 'off topic'); }
             await onWrong(heard, v.fb, null, 'deviation', {line:v.line, expr:v.expr});
             if(!finished && opts.auto) startTalk(true);
             return;
@@ -385,6 +394,7 @@
     const best = load();
     const LESSONS = [
       {n:0, emoji:'🐾', title:'Welches Tier ist das?', sub:'A0 · Animal silhouettes', locked:false},
+      {n:'fusion', emoji:'🦋', title:'Tier-Mix', sub:'A0 · Animal fusions', locked:false},
       {n:1, emoji:'🥨', title:'Die Bäckerei um die Ecke', sub:'Einkaufen · Essen', locked:false},
       {n:2, emoji:'🛋', title:'Die WG-Besichtigung', sub:'Wohnen', locked:true},
       {n:3, emoji:'🤒', title:'Hatschi! Beim Arzt', sub:'Gesundheit', locked:true},
@@ -400,13 +410,14 @@
         ${LESSONS.map(ls=>html`
           <button class="lesson-card ${ls.locked ? 'locked' : ''}" ${ls.locked ? 'disabled' : ''} data-n="${ls.n}">
             <span class="lesson-emoji">${ls.emoji}</span>
-            <b>${ls.n ? ls.n+'. ' : ''}${ls.title}</b>
+            <b>${typeof ls.n==='number' && ls.n ? ls.n+'. ' : ''}${ls.title}</b>
             <small>${ls.locked ? '🔒 Coming soon' : ls.sub}</small>
             ${ls.n===1 && best ? html`<span class="lesson-best">Best: ${'★'.repeat(best.bestStars)}${'☆'.repeat(3-best.bestStars)} · ${best.bestXp} XP</span>` : ''}
           </button>`)}
       </div>
       <p class="lead" style="margin-top:14px">🔊 Voice: <b>${{gradium:'Gradium (natural German voices + speech input)', browser:'your browser\'s German voice', text:'text only (no German voice found)'}[Voice.mode()]}</b></p>`);
     m.querySelector('[data-n="0"]').onclick = ()=>AnimalLesson.start(m,startScreen);
+    m.querySelector('[data-n="fusion"]').onclick = ()=>AnimalLesson.start(m,startScreen,{fusion:true});
     m.querySelector('[data-n="1"]').onclick = ()=>{ closeOverlay(); if(window.Music) Music.start(); playLesson(); };
   }
 
@@ -473,6 +484,7 @@
     if(!run) return;
     run.xp = run.xp + n;            // live-talk penalties may take XP below zero so they are always visible
     hud(false, n > 0 ? n : 0);
+    if(n < 0) lossFx('xp', n);
     if(reason) toast((n >= 0 ? '+' : '−') + Math.abs(n) + ' XP · ' + reason);
   }
   window.Game = { on, emit, runStep, contract, addXp, get run(){ return run; } };

@@ -1,0 +1,5 @@
+[rive] [rive-mcp] server started (stdio)
+Imported 34 shapes (405 bezier vertices) from 1024x688 SVG -> D:\work\berlin hack\assets\rive\frag\krueger_standing.json
+shape ids: k_stdp0, k_stdp1, k_stdp2, k_stdp3, k_stdp4, k_stdp5, k_stdp6, k_stdp7, k_stdp8, k_stdp9, k_stdp10, k_stdp11, k_stdp12, k_stdp13, k_stdp14, k_stdp15, k_stdp16, k_stdp17, k_stdp18, k_stdp19, k_stdp20, k_stdp21, k_stdp22, k_stdp23, k_stdp24, k_stdp25, k_stdp26, k_stdp27, k_stdp28, k_stdp29, k_stdp30, k_stdp31, k_stdp32, k_stdp33
+Use in riv_create via "imports":[{"spec":"D:\work\berlin hack\assets\rive\frag\krueger_standing.json","x":...,"y":...,"scale":...}] — then animate the wrapper group or individual shape ids.
+

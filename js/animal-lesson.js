@@ -33,19 +33,29 @@
     return names.size===1 ? [...names][0] : null;
   }
 
-  async function identify(heard, wav){
-    const known = lookup(heard);
+  async function identify(heard, wav, fusion){
+    const phrase = fusion ? AnimalFusion.guessPhrase(heard) : '';
+    if(fusion && /\b(?:kein|keine|keinen|nicht|und|oder|plus|mit|and|or|with)\b/.test(phrase)) return null;
+    const known = fusion ? words.get(phrase) || AnimalFusion.lookup(phrase) : lookup(heard);
     if(known) return known;
     if(!window.Agents?.understand || (!heard && !wav)) return null;
     const result = await Agents.understand({
       heard, wav, budget:5000, step:{ask:question},
-      place:'German A0 animal guessing game. Only real animals are plausible. Identify the German animal actually named. If more than one animal is named, list them separately.',
+      place:fusion ? 'German A0 guessing game. Return the animal or concrete object guessed, without an article. In “Der Hund ist ein Fahrrad”, return only Fahrrad. List multiple guesses separately. Ignore negated guesses and abstract ideas. The English field for an animal is “animal: name”. For a thing use “thing-LAYOUT: name | feature”. Suggest one defining feature of that thing that could become a real body part on a fantasy creature, never a whole vehicle or accessory. Use one layout: wheels for one wheel, feet for a sole or shoe, tail for a long or curved part, coat for a distinctive surface pattern or material, crest for a fan or peak, head for a distinctive face. Examples: “thing-wheels: bicycle | silver spoked bicycle wheel”; “thing-coat: pineapple | golden pineapple rind with diamond scales”. Use short English noun phrases.' :
+        'German A0 animal guessing game. Only real animals are plausible. Identify the German animal actually named. If more than one animal is named, list them separately.',
     });
-    if(result?.language!=='de' || result.objects?.length!==1) return null;
-    const [animal] = result.objects;
-    if(!animal.plausible || !/^[\p{L}][\p{L} -]{0,38}$/u.test(animal.german || '') ||
-       !/^[a-z][a-z -]{0,48}$/i.test(animal.english || '')) return null;
-    return lookup(animal.german) || {name:animal.german,english:animal.english};
+    if(!result || result.objects?.length!==1 || (result.language!=='de' && !(fusion && result.language==='mixed'))) return null;
+    const [answer] = result.objects;
+    const tagged = fusion && /^(animal|thing)(?:-(wheels|feet|tail|coat|crest|head))?:\s*([^|]+?)(?:\s*\|\s*(.+))?$/i.exec(answer.english || '');
+    const english = tagged ? tagged[3].trim() : answer.english;
+    if(!answer.plausible || !/^[\p{L}][\p{L} -]{0,38}$/u.test(answer.german || '') ||
+       !/^[a-z][a-z -]{0,48}$/i.test(english || '')) return null;
+    if(!fusion) return lookup(answer.german) || {name:answer.german,english};
+    const noun = AnimalFusion.guessPhrase(answer.german);
+    return words.get(noun) || AnimalFusion.lookup(noun) || {
+      name:answer.german,english,kind:tagged ? tagged[1].toLowerCase() : 'thing',layout:tagged?.[2]?.toLowerCase(),
+      feature:/^[a-z][a-z -]{0,69}$/i.test(tagged?.[4] || '') ? tagged[4] : undefined,
+    };
   }
 
   async function drawSvg(prompt, signal){
@@ -87,7 +97,7 @@
         <form class="animal-answer">
           <button type="button" class="primary" data-mic>Use microphone</button>
           ${fusion ? html`<button type="button" data-skip hidden>Skip drawing</button>` : ''}
-          <label class="animal-type">Type a guess <input name="guess" maxlength="80" autocomplete="off" placeholder="Ein Tier…" lang="de"></label>
+          <label class="animal-type">Type a guess <input name="guess" maxlength="80" autocomplete="off" placeholder="${fusion ? 'Ein Tier oder eine Sache…' : 'Ein Tier…'}" lang="de"></label>
           <button type="submit" data-send>Check</button>
         </form>
       </div>`);
@@ -180,13 +190,13 @@
       skip.hidden = false;
       skip.textContent = 'Skip drawing';
       skip.onclick = ()=>dismissFusion?.();
-      status.textContent = 'Espresso is drawing a mix of both animals…';
-      const introduction = say('Fast! Jetzt mischen wir die Tiere.');
+      status.textContent = 'Mixing the shadow with your guess…';
+      const introduction = say('Falsch! Das wird ein lustiger Mix.');
       const timeout = setTimeout(()=>controller.abort(),60_000);
-      const drawing = drawSvg(AnimalFusion.prompt(target,guess),controller.signal)
-        .then(async svg=>{
+      const drawing = AnimalFusion.render(target,guess,drawSvg,controller.signal)
+        .then(async blob=>{
           if(!active || pendingDraw!==controller || controller.signal.aborted) return false;
-          objectUrl = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+          objectUrl = URL.createObjectURL(blob);
           hybrid.alt = `${target.name} and ${guess.name} hybrid`;
           hybrid.src = objectUrl;
           await hybrid.decode();
@@ -200,7 +210,7 @@
         mixCaption.textContent = `${target.name} × ${guess.name}`;
         mixCaption.hidden = false;
         skip.textContent = 'Try the shadow again';
-        status.textContent = 'Two animals in one! The original shadow will return.';
+        status.textContent = 'The original shadow will return for another guess.';
         await Promise.race([delay(4800),dismissed]);
       } else if(ready===false){
         status.textContent = 'Espresso couldn’t finish that mix. Try the original shadow again.';
@@ -224,7 +234,7 @@
           gradium:Voice.mode()==='gradium',
           onState(state){
             if(!active || turn!==voiceTurn) return;
-            const labels = {listening:'Listening… say the animal in German.',speech:'Hearing you…',done:'Checking what you said…'};
+            const labels = {listening:fusion ? 'Listening… give one guess in German.' : 'Listening… say the animal in German.',speech:'Hearing you…',done:'Checking what you said…'};
             if(labels[state]) status.textContent = labels[state];
           },
         });
@@ -264,7 +274,8 @@
       image.classList.remove('revealed');
       image.alt = 'Mystery animal silhouette';
       input.value = '';
-      status.textContent = available ? 'Say the animal in German, or type your guess.' : 'Type the animal in German.';
+      status.textContent = fusion ? 'Guess in German. Things can make funny mixes, too.' :
+        available ? 'Say the animal in German, or type your guess.' : 'Type the animal in German.';
       sync();
       await say(question);
       if(!active) return;
@@ -280,7 +291,7 @@
       busy = true;
       sync();
       status.textContent = 'Checking your guess…';
-      const answer = await identify(heard,wav).catch(()=>null);
+      const answer = await identify(heard,wav,fusion).catch(()=>null);
       if(!active) return;
       const target = rounds[index];
       if(answer?.name===target.name){
@@ -304,8 +315,8 @@
         status.textContent = 'Try the same silhouette again.';
         await say('Nein, versuch es noch einmal.');
       } else {
-        status.textContent = 'Say or type one animal in German.';
-        await say('Sag ein Tier auf Deutsch.');
+        status.textContent = fusion ? 'Give one animal or thing in German.' : 'Say or type one animal in German.';
+        await say(fusion ? 'Sag ein Tier oder eine Sache.' : 'Sag ein Tier auf Deutsch.');
       }
       if(!active) return;
       input.value = '';

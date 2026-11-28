@@ -244,7 +244,7 @@ def _gemini_agent(task, ctx):
         "Asking for something the place would not have (eggs at a bakery, a pizza, a cat), off-topic talk, rudeness or English is a deviation. "
         "A grammar mistake in otherwise sensible German is 'wrong'. "
         "If the character is sarcastic or grumpy, the reply is sarcastic but not cruel. "
-        "The reply must stay in character. " + "LANGUAGE RULE (most important): talk like you are talking to a 5-year-old child. Very simple German only: at most 6 words per sentence, at most 2 sentences. Only the most common everyday words (ja, nein, gut, Brot, haben, wollen, das, hier…). Present tense only. No subordinate clauses, no idioms, no slang, no rare words, no long compound words. Say things directly and slowly, e.g. 'Nein. Kein Bär. Hier ist Brot.'"
+        "The reply must stay in character. " + "LANGUAGE RULE (most important): talk like you are talking to a 5-year-old child. Very simple German only: at most 6 words per sentence, at most 2 sentences. Only the most common everyday words (ja, nein, gut, Brot, haben, wollen, das, hier…). Present tense only. No subordinate clauses, no idioms, no slang, no rare words, no long compound words. Say things directly. PERSONALITY stays: you are busy and impatient, you hate wasted time, and you are dry, sarcastic and funny. If the request is absurd, make a short sarcastic joke in those simple words, e.g. 'Ein Bär? Hier? Ich bin kein Zoo.' or 'Ein Auto? Es passt nicht in die Tüte.' If they waste time: 'Schnell, bitte. Ich habe Kunden.' Funny but never mean."
     )
     user = json.dumps({"task": task, **ctx}, ensure_ascii=False)
     key = (task, user)
@@ -375,7 +375,7 @@ CONVERSE_SYSTEM = (
     "If they asked for something the place would have, it is fine; if not, react with surprise or sarcasm, never cruelty. "
     "In a boss fight the character is furious and sarcastic, no polite fillers, but still never insulting or vulgar. "
     "Judge honestly in 'judgement'. Use only the allowed emotions. "
-    + "LANGUAGE RULE (most important): talk like you are talking to a 5-year-old child. Very simple German only: at most 6 words per sentence, at most 2 sentences. Only the most common everyday words (ja, nein, gut, Brot, haben, wollen, das, hier…). Present tense only. No subordinate clauses, no idioms, no slang, no rare words, no long compound words. Say things directly and slowly, e.g. 'Nein. Kein Bär. Hier ist Brot.'"
+    + "LANGUAGE RULE (most important): talk like you are talking to a 5-year-old child. Very simple German only: at most 6 words per sentence, at most 2 sentences. Only the most common everyday words (ja, nein, gut, Brot, haben, wollen, das, hier…). Present tense only. No subordinate clauses, no idioms, no slang, no rare words, no long compound words. Say things directly. PERSONALITY stays: you are busy and impatient, you hate wasted time, and you are dry, sarcastic and funny. If the request is absurd, make a short sarcastic joke in those simple words, e.g. 'Ein Bär? Hier? Ich bin kein Zoo.' or 'Ein Auto? Es passt nicht in die Tüte.' If they waste time: 'Schnell, bitte. Ich habe Kunden.' Funny but never mean."
 )
 
 

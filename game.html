@@ -443,9 +443,14 @@
   .chat-line .lang{font:900 10px Nunito;font-style:normal;letter-spacing:.06em;border-radius:6px;padding:0 5px;margin-right:6px;vertical-align:1px;background:#fff3;color:#fff}
   .chat-line .lang-de{background:#e3b23c;color:#2b1806} .chat-line .lang-en{background:#6aa6e8;color:#0d2236} .chat-line .lang-mixed{background:#b48be0;color:#1d0d33}
   .chat-line .tr{display:block;font:700 12px Nunito;color:#f3e6cf;opacity:.85;margin-top:1px}
+  /* losing points: bar flashes red + shakes, red number floats up */
+  .is-hurt{animation:hurtshake .5s, hurtflash .7s;position:relative}
+  @keyframes hurtshake{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+  @keyframes hurtflash{0%,60%{box-shadow:0 0 0 3px #d64541,0 0 14px #d64541aa;background-color:#f9d2cf}}
+  .float.loss{position:absolute;left:50%;top:-4px;transform:translateX(-50%);white-space:nowrap;color:#c0392b;font:900 14px Nunito;text-shadow:0 1px 0 #fff;animation:floatup 1.5s ease-out forwards;pointer-events:none}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="animal-lesson.css">
+<link rel="stylesheet" href="animal-lesson.css?v=fusion">
 </head>
 <body>
 <div id="stageWrap">
@@ -527,8 +532,9 @@
 <script src="js/agents.js?v=20261128211334"></script>
 <script src="js/bubble.js?v=20261128211334"></script>
 <script src="js/boss.js?v=20261128211334"></script>
-<script src="js/animal-lesson.js"></script>
-<script src="js/game.js?v=20261128211334"></script>
+<script src="js/animal-fusion.js?v=mix-features-2"></script>
+<script src="js/animal-lesson.js?v=mix-features"></script>
+<script src="js/game.js?v=20261128211334-fusion"></script>
 <script src="js/request-mode.js?v=20261128211334"></script>
 <script src="js/live.js?v=20261128211334"></script>
 <script src="js/hud.js?v=20261128211334"></script>

@@ -1,0 +1,48 @@
+[rive] [rive-mcp] server started (stdio)
+Created D:\work\berlin hack\assets\rive\krueger.riv (16169 bytes) — validated with official Rive runtime.
+{
+ "artboardCount": 1,
+ "artboards": [
+  {
+   "name": "krueger",
+   "width": 1024,
+   "height": 688,
+   "animations": [
+    {
+     "name": "idle",
+     "durationFrames": 240,
+     "durationSeconds": 4,
+     "fps": 60,
+     "speed": 1,
+     "loop": "loop"
+    },
+    {
+     "name": "talk",
+     "durationFrames": 20,
+     "durationSeconds": 0.3333333333333333,
+     "fps": 60,
+     "speed": 1,
+     "loop": "loop"
+    }
+   ],
+   "stateMachines": [
+    {
+     "name": "krueger_sm",
+     "inputs": [
+      {
+       "name": "talkOn",
+       "type": "trigger",
+       "value": null
+      },
+      {
+       "name": "talkOff",
+       "type": "trigger",
+       "value": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+

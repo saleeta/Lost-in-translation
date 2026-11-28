@@ -1,0 +1,990 @@
+{
+ "artboard": {
+  "name": "jonas",
+  "width": 1024,
+  "height": 688
+ },
+ "imports": [
+  {
+   "spec": "assets/rive/frag/j_neutral.json",
+   "x": 0,
+   "y": 0,
+   "scale": 1
+  },
+  {
+   "spec": "assets/rive/frag/j_happy.json",
+   "x": 211.9,
+   "y": 22.9,
+   "scale": 0.5898
+  },
+  {
+   "spec": "assets/rive/frag/j_surprised.json",
+   "x": 210,
+   "y": 23.5,
+   "scale": 0.5928
+  },
+  {
+   "spec": "assets/rive/frag/j_thinking.json",
+   "x": 8.4,
+   "y": 34.4,
+   "scale": 1.0353
+  },
+  {
+   "spec": "assets/rive/frag/j_confused.json",
+   "x": -3.5,
+   "y": -2,
+   "scale": 1.0087
+  },
+  {
+   "spec": "assets/rive/frag/j_sorry.json",
+   "x": -3.3,
+   "y": -1.7,
+   "scale": 1.0086
+  }
+ ],
+ "animations": [
+  {
+   "name": "neutral",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "j_neutral",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 120,
+       "value": 5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "happy",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "j_happy",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 120,
+       "value": 5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "surprised",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "j_surprised",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 120,
+       "value": 5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "thinking",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "j_thinking",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 120,
+       "value": 5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "confused",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "j_confused",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 120,
+       "value": 5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sorry",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "j_sorry",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 120,
+       "value": 5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "stateMachine": {
+  "name": "jonas_sm",
+  "inputs": [
+   {
+    "name": "setNeutral",
+    "type": "trigger"
+   },
+   {
+    "name": "setHappy",
+    "type": "trigger"
+   },
+   {
+    "name": "setSurprised",
+    "type": "trigger"
+   },
+   {
+    "name": "setThinking",
+    "type": "trigger"
+   },
+   {
+    "name": "setConfused",
+    "type": "trigger"
+   },
+   {
+    "name": "setSorry",
+    "type": "trigger"
+   }
+  ],
+  "states": [
+   {
+    "name": "neutral",
+    "animation": "neutral"
+   },
+   {
+    "name": "happy",
+    "animation": "happy"
+   },
+   {
+    "name": "surprised",
+    "animation": "surprised"
+   },
+   {
+    "name": "thinking",
+    "animation": "thinking"
+   },
+   {
+    "name": "confused",
+    "animation": "confused"
+   },
+   {
+    "name": "sorry",
+    "animation": "sorry"
+   }
+  ],
+  "transitions": [
+   {
+    "from": "entry",
+    "to": "neutral"
+   },
+   {
+    "from": "neutral",
+    "to": "happy",
+    "condition": {
+     "input": "setHappy"
+    }
+   },
+   {
+    "from": "neutral",
+    "to": "surprised",
+    "condition": {
+     "input": "setSurprised"
+    }
+   },
+   {
+    "from": "neutral",
+    "to": "thinking",
+    "condition": {
+     "input": "setThinking"
+    }
+   },
+   {
+    "from": "neutral",
+    "to": "confused",
+    "condition": {
+     "input": "setConfused"
+    }
+   },
+   {
+    "from": "neutral",
+    "to": "sorry",
+    "condition": {
+     "input": "setSorry"
+    }
+   },
+   {
+    "from": "happy",
+    "to": "neutral",
+    "condition": {
+     "input": "setNeutral"
+    }
+   },
+   {
+    "from": "happy",
+    "to": "surprised",
+    "condition": {
+     "input": "setSurprised"
+    }
+   },
+   {
+    "from": "happy",
+    "to": "thinking",
+    "condition": {
+     "input": "setThinking"
+    }
+   },
+   {
+    "from": "happy",
+    "to": "confused",
+    "condition": {
+     "input": "setConfused"
+    }
+   },
+   {
+    "from": "happy",
+    "to": "sorry",
+    "condition": {
+     "input": "setSorry"
+    }
+   },
+   {
+    "from": "surprised",
+    "to": "neutral",
+    "condition": {
+     "input": "setNeutral"
+    }
+   },
+   {
+    "from": "surprised",
+    "to": "happy",
+    "condition": {
+     "input": "setHappy"
+    }
+   },
+   {
+    "from": "surprised",
+    "to": "thinking",
+    "condition": {
+     "input": "setThinking"
+    }
+   },
+   {
+    "from": "surprised",
+    "to": "confused",
+    "condition": {
+     "input": "setConfused"
+    }
+   },
+   {
+    "from": "surprised",
+    "to": "sorry",
+    "condition": {
+     "input": "setSorry"
+    }
+   },
+   {
+    "from": "thinking",
+    "to": "neutral",
+    "condition": {
+     "input": "setNeutral"
+    }
+   },
+   {
+    "from": "thinking",
+    "to": "happy",
+    "condition": {
+     "input": "setHappy"
+    }
+   },
+   {
+    "from": "thinking",
+    "to": "surprised",
+    "condition": {
+     "input": "setSurprised"
+    }
+   },
+   {
+    "from": "thinking",
+    "to": "confused",
+    "condition": {
+     "input": "setConfused"
+    }
+   },
+   {
+    "from": "thinking",
+    "to": "sorry",
+    "condition": {
+     "input": "setSorry"
+    }
+   },
+   {
+    "from": "confused",
+    "to": "neutral",
+    "condition": {
+     "input": "setNeutral"
+    }
+   },
+   {
+    "from": "confused",
+    "to": "happy",
+    "condition": {
+     "input": "setHappy"
+    }
+   },
+   {
+    "from": "confused",
+    "to": "surprised",
+    "condition": {
+     "input": "setSurprised"
+    }
+   },
+   {
+    "from": "confused",
+    "to": "thinking",
+    "condition": {
+     "input": "setThinking"
+    }
+   },
+   {
+    "from": "confused",
+    "to": "sorry",
+    "condition": {
+     "input": "setSorry"
+    }
+   },
+   {
+    "from": "sorry",
+    "to": "neutral",
+    "condition": {
+     "input": "setNeutral"
+    }
+   },
+   {
+    "from": "sorry",
+    "to": "happy",
+    "condition": {
+     "input": "setHappy"
+    }
+   },
+   {
+    "from": "sorry",
+    "to": "surprised",
+    "condition": {
+     "input": "setSurprised"
+    }
+   },
+   {
+    "from": "sorry",
+    "to": "thinking",
+    "condition": {
+     "input": "setThinking"
+    }
+   },
+   {
+    "from": "sorry",
+    "to": "confused",
+    "condition": {
+     "input": "setConfused"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,126 @@
+{
+  "artboard": { "name": "boss", "width": 1024, "height": 688 },
+  "imports": [
+    { "spec": "assets/rive/frag/krueger_standing.json", "x": 42, "y": 27, "scale": 0.92 },
+    { "spec": "assets/rive/frag/monster.json", "x": 32, "y": 45, "scale": 0.95 },
+    { "spec": "assets/rive/frag/brezel.json", "x": 364, "y": 214, "scale": 0.128 },
+    { "spec": "assets/rive/frag/laugenstange.json", "x": 526, "y": 190, "scale": 0.144 },
+    { "spec": "assets/rive/frag/broetchen.json", "x": 451, "y": 163, "scale": 0.135 }
+  ],
+  "animations": [
+    {
+      "name": "bossIdle", "fps": 60, "duration": 240, "loop": "loop",
+      "tracks": [
+        { "target": "monster", "property": "y",
+          "keyframes": [
+            { "frame": 0, "value": 45 },
+            { "frame": 120, "value": 53, "easing": "ease-in-out" },
+            { "frame": 240, "value": 45, "easing": "ease-in-out" }
+          ] },
+        { "target": "monster", "property": "rotation",
+          "keyframes": [
+            { "frame": 0, "value": -1.2 },
+            { "frame": 120, "value": 1.2, "easing": "ease-in-out" },
+            { "frame": 240, "value": -1.2, "easing": "ease-in-out" }
+          ] },
+        { "target": "brezel", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 240, "value": 0 } ] },
+        { "target": "laugenstange", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 240, "value": 0 } ] },
+        { "target": "broetchen", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 240, "value": 0 } ] }
+      ]
+    },
+    {
+      "name": "throwA", "fps": 60, "duration": 60,
+      "tracks": [
+        { "target": "brezel", "property": "x",
+          "keyframes": [ { "frame": 0, "value": 364 }, { "frame": 60, "value": 250, "easing": "ease-in" } ] },
+        { "target": "brezel", "property": "y",
+          "keyframes": [ { "frame": 0, "value": 214 }, { "frame": 60, "value": 560, "easing": "ease-in" } ] },
+        { "target": "brezel", "property": "rotation",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 60, "value": 320, "easing": "linear" } ] },
+        { "target": "brezel", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 4, "value": 1 }, { "frame": 52, "value": 1 }, { "frame": 60, "value": 0 } ] },
+        { "target": "monster", "property": "y",
+          "keyframes": [ { "frame": 0, "value": 45 }, { "frame": 8, "value": 33, "easing": "ease-out" }, { "frame": 20, "value": 45, "easing": "ease-in" } ] }
+      ]
+    },
+    {
+      "name": "throwB", "fps": 60, "duration": 60,
+      "tracks": [
+        { "target": "laugenstange", "property": "x",
+          "keyframes": [ { "frame": 0, "value": 526 }, { "frame": 60, "value": 690, "easing": "ease-in" } ] },
+        { "target": "laugenstange", "property": "y",
+          "keyframes": [ { "frame": 0, "value": 190 }, { "frame": 60, "value": 560, "easing": "ease-in" } ] },
+        { "target": "laugenstange", "property": "rotation",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 60, "value": -320, "easing": "linear" } ] },
+        { "target": "laugenstange", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 4, "value": 1 }, { "frame": 52, "value": 1 }, { "frame": 60, "value": 0 } ] },
+        { "target": "monster", "property": "y",
+          "keyframes": [ { "frame": 0, "value": 45 }, { "frame": 8, "value": 33, "easing": "ease-out" }, { "frame": 20, "value": 45, "easing": "ease-in" } ] }
+      ]
+    },
+    {
+      "name": "throwC", "fps": 60, "duration": 60,
+      "tracks": [
+        { "target": "broetchen", "property": "x",
+          "keyframes": [ { "frame": 0, "value": 451 }, { "frame": 60, "value": 512, "easing": "ease-in" } ] },
+        { "target": "broetchen", "property": "y",
+          "keyframes": [ { "frame": 0, "value": 163 }, { "frame": 60, "value": 580, "easing": "ease-in" } ] },
+        { "target": "broetchen", "property": "rotation",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 60, "value": 260, "easing": "linear" } ] },
+        { "target": "broetchen", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 4, "value": 1 }, { "frame": 52, "value": 1 }, { "frame": 60, "value": 0 } ] },
+        { "target": "monster", "property": "y",
+          "keyframes": [ { "frame": 0, "value": 45 }, { "frame": 8, "value": 33, "easing": "ease-out" }, { "frame": 20, "value": 45, "easing": "ease-in" } ] }
+      ]
+    },
+    {
+      "name": "morph", "fps": 60, "duration": 100,
+      "tracks": [
+        { "target": "krueger_standing", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 1 }, { "frame": 80, "value": 0 }, { "frame": 100, "value": 0 } ] },
+        { "target": "krueger_standing", "property": "scaleX",
+          "keyframes": [ { "frame": 0, "value": 0.92 }, { "frame": 100, "value": 0.75 } ] },
+        { "target": "krueger_standing", "property": "scaleY",
+          "keyframes": [ { "frame": 0, "value": 0.92 }, { "frame": 100, "value": 0.75 } ] },
+        { "target": "krueger_standing", "property": "y",
+          "keyframes": [ { "frame": 0, "value": 27 }, { "frame": 100, "value": 10 } ] },
+        { "target": "monster", "property": "opacity",
+          "keyframes": [ { "frame": 0, "value": 0 }, { "frame": 25, "value": 0 }, { "frame": 100, "value": 1 } ] },
+        { "target": "monster", "property": "scaleX",
+          "keyframes": [ { "frame": 0, "value": 0.6 }, { "frame": 100, "value": 0.95, "easing": "emphasized-decel" } ] },
+        { "target": "monster", "property": "scaleY",
+          "keyframes": [ { "frame": 0, "value": 0.6 }, { "frame": 100, "value": 0.95, "easing": "emphasized-decel" } ] }
+      ]
+    }
+  ],
+  "stateMachine": {
+    "name": "boss_sm",
+    "inputs": [
+      { "name": "throwA", "type": "trigger" },
+      { "name": "throwB", "type": "trigger" },
+      { "name": "throwC", "type": "trigger" },
+      { "name": "morphOn", "type": "trigger" }
+    ],
+    "states": [
+      { "name": "bossIdle", "animation": "bossIdle" },
+      { "name": "tA", "animation": "throwA" },
+      { "name": "tB", "animation": "throwB" },
+      { "name": "tC", "animation": "throwC" },
+      { "name": "morphing", "animation": "morph" }
+    ],
+    "transitions": [
+      { "from": "entry", "to": "bossIdle" },
+      { "from": "bossIdle", "to": "tA", "condition": { "input": "throwA" } },
+      { "from": "tA", "to": "bossIdle", "exitTimeMs": 1000 },
+      { "from": "bossIdle", "to": "tB", "condition": { "input": "throwB" } },
+      { "from": "tB", "to": "bossIdle", "exitTimeMs": 1000 },
+      { "from": "bossIdle", "to": "tC", "condition": { "input": "throwC" } },
+      { "from": "tC", "to": "bossIdle", "exitTimeMs": 1000 },
+      { "from": "bossIdle", "to": "morphing", "condition": { "input": "morphOn" } },
+      { "from": "morphing", "to": "bossIdle", "exitTimeMs": 1700 }
+    ]
+  }
+}

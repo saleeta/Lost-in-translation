@@ -176,8 +176,15 @@
     // deterministic grading wins for the lesson's exact answers and known mistakes
     if(base.verdict === 'correct') return {...base, ...said, fb: base.fb || null};
     if(base.verdict === 'wrong')   return {...base, ...said, fb: base.fb || out.feedback};
+    // no free passes: a grammar note or something absurd always costs, whatever label the agent picked
+    const absurd = (understood?.objects||[]).some(o=>!o.plausible) || out.itemValid === false && !!out.item;
+    let cat = j.category;
+    if(['correct','on_topic','unclear'].includes(cat)){
+      if(absurd || j.sensible === false) cat = 'silly';
+      else if(j.grammarIssue) cat = 'grammar';
+    }
     // everything else: the agent's judgement
-    switch(j.category){
+    switch(cat){
       case 'correct':   return j.answersTask && !j.grammarIssue ? {...base, ...said, verdict:'correct', ok:true, heart:false, xpDelta:0}
                                                                 : {...base, ...said, verdict:'onPurpose', heart:false, xpDelta:0};
       case 'on_topic':  return {...base, ...said, verdict:'onPurpose', heart:false, xpDelta:0};
