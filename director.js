@@ -232,7 +232,12 @@
       if(line.speaker==='you'){
         you.textContent = text; you.className = 'dir-you show ' + (line.result==='wrong'?'bad':line.result==='correct'?'good':'');
         setTimeout(()=>you.className='dir-you', ms+1800);
-      } else if(ch){ chooseBubbleSide(ch); ch.rig.say(text, '', ms+1200); }
+      } else if(ch){ chooseBubbleSide(ch); ch.rig.say(line.hideText ? '🔊 · · ·' : text, '', ms+1200); }
+      // pluggable voice (e.g. Gradium TTS); falls back to the browser voice below
+      if(cfg.voice && ch && line.speaker!=='you' && cfg.voice.enabled()){
+        return cfg.voice.speak(text, line.speaker, {onstart:()=>ch.rig.talk(0), onend:()=>ch.rig.stopTalk()})
+          .catch(()=>{ ch.rig.talk(ms); return wait(ms); });
+      }
       if(state.useVoice && state.voice && line.speaker!=='you'){
         return new Promise(res=>{
           speechSynthesis.cancel();
@@ -285,6 +290,11 @@
     return {
       line(l){ const p = state.queue.then(()=>perform(l)); state.queue = p.catch(()=>{}); return p; },
       decide, ready, stageManager: sm,
+      // direct controls for the game layer (queued, so they never cut into a running line)
+      express(who, expr){ return state.queue = state.queue.then(()=>setExpr(who, expr)).catch(()=>{}); },
+      enter(who){ return state.queue = state.queue.then(()=>castMove(who, true)).catch(()=>{}); },
+      leave(who){ return state.queue = state.queue.then(()=>castMove(who, false)).catch(()=>{}); },
+      idle(){ return state.queue; },
       setVoice(on){ state.useVoice = on; return !!state.voice; },
       reset(){
         sm.reset();

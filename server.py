@@ -1,7 +1,7 @@
 """Tiny local server: serves index.html and proxies drawing requests to the espresso model.
 Run:  python server.py   then open http://localhost:8642
 """
-import json, os, threading, time, urllib.request, urllib.error
+import json, os, threading, time, urllib.request, urllib.error, urllib.parse
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -55,16 +55,97 @@ def draw(prompt):
         cache[prompt] = svg
     return svg
 
+# ---------- Gradium voice (optional): TTS for characters, STT for the learner's spoken answers ----------
+# The permanent key stays here on the server; the browser only ever talks to /api/tts and /api/stt.
+GRADIUM_KEY = ENV.get("GRADIUM_API_KEY", "").strip()
+GRADIUM_BASE = ENV.get("GRADIUM_BASE_URL", "https://api.gradium.ai/api").rstrip("/")
+VOICES = {  # German catalog voices from the Gradium docs
+    "krueger": ENV.get("GRADIUM_VOICE_KRUEGER", "MxhgvuHuUER7qjmL"),   # Jule, female
+    "jonas": ENV.get("GRADIUM_VOICE_JONAS", "SKaMrKh4pNVD5dLg"),       # Arne, male
+}
+tts_cache, tts_lock = {}, threading.Lock()
+
+def gradium_tts(text, who):
+    voice = VOICES.get(who, VOICES["krueger"])
+    key = (voice, text)
+    with tts_lock:
+        if key in tts_cache:
+            return tts_cache[key]
+    body = json.dumps({"text": text, "voice_id": voice, "output_format": "wav", "only_audio": True,
+                       "json_config": json.dumps({"rewrite_rules": "de"})}).encode()
+    req = urllib.request.Request(f"{GRADIUM_BASE}/speech/tts", body,
+                                 {"x-api-key": GRADIUM_KEY, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        audio = r.read()
+    with tts_lock:
+        tts_cache[key] = audio
+    return audio
+
+def gradium_stt(wav_bytes):
+    q = urllib.parse.quote(json.dumps({"language": "de"}))
+    req = urllib.request.Request(f"{GRADIUM_BASE}/speech/asr?json_config={q}", wav_bytes,
+                                 {"x-api-key": GRADIUM_KEY, "Content-Type": "audio/wav"})
+    parts = []
+    with urllib.request.urlopen(req, timeout=60) as r:
+        for raw in r:
+            line = raw.decode("utf-8", "replace").strip()
+            if not line:
+                continue
+            msg = json.loads(line)
+            if msg.get("type") == "text":
+                parts.append(msg.get("text", ""))
+            elif msg.get("type") == "error":
+                raise RuntimeError(msg.get("message", "stt error"))
+    return " ".join(p.strip() for p in parts if p.strip())
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
+    def send_json(self, obj, code=200):
+        payload = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_GET(self):
         if self.path.startswith("/.env"):
             return self.send_error(404)
+        if self.path == "/api/voice/status":
+            return self.send_json({"gradium": bool(GRADIUM_KEY)})
         return super().do_GET()
 
     def do_POST(self):
+        if self.path == "/api/tts":
+            if not GRADIUM_KEY:
+                return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
+            try:
+                data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                audio = gradium_tts(str(data.get("text", ""))[:400], str(data.get("who", "krueger")))
+            except urllib.error.HTTPError as e:
+                return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
+            except Exception as e:
+                return self.send_json({"error": str(e)}, 500)
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(len(audio)))
+            self.end_headers()
+            self.wfile.write(audio)
+            return
+        if self.path == "/api/stt":
+            if not GRADIUM_KEY:
+                return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+                if n > 8_000_000:
+                    raise ValueError("recording too long")
+                return self.send_json({"text": gradium_stt(self.rfile.read(n))})
+            except urllib.error.HTTPError as e:
+                return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
+            except Exception as e:
+                return self.send_json({"error": str(e)}, 500)
         if self.path != "/api/draw":
             return self.send_error(404)
         try:
