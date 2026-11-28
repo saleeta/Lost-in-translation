@@ -16,12 +16,14 @@
 (function(root){
   const SKILLS = ['grammar','listening','speaking','vocab'];
   const MAX_HEARTS = 5;
+  const MAX_HINTS = 2;
+  const HINT_COST = 3;
 
   function newRun(lesson){
     const possible = Object.fromEntries(SKILLS.map(s=>[s,0]));
     lesson.quests.forEach(q=>q.steps.forEach(st=>(st.skills||[]).forEach(s=>possible[s]+=1)));
     return {
-      hearts: MAX_HEARTS, xp: 0, combo: 0, bestCombo: 0,
+      hearts: MAX_HEARTS, xp: 0, combo: 0, bestCombo: 0, hintsUsed: 0,
       steps: {},                       // stepId -> {wrong, done, firstTry}
       earned: Object.fromEntries(SKILLS.map(s=>[s,0])), possible,
       errors: Object.fromEntries(SKILLS.map(s=>[s,0])),
@@ -29,6 +31,15 @@
       review: [],                      // grammar point ids, in order of first mistake
       questsDone: {},
     };
+  }
+
+  function useHint(run, step){
+    if(!step.hint || run.hintsUsed>=MAX_HINTS) return false;
+    const s = run.steps[step.id] || (run.steps[step.id] = {wrong:0, done:false});
+    if(s.done || s.hinted) return false;
+    s.hinted = true;
+    run.hintsUsed++;
+    return true;
   }
 
   function wrong(run, step, pointId){
@@ -51,6 +62,7 @@
     let xp;
     if(s.firstTry){ run.combo++; run.bestCombo = Math.max(run.bestCombo, run.combo); xp = 10 + Math.min(10, 2*(run.combo-1)); }
     else { run.combo = 0; xp = 4; }
+    if(s.hinted) xp -= HINT_COST;
     run.xp += xp;
     return {xp, firstTry:s.firstTry};
   }
@@ -114,7 +126,37 @@
     if(/\b(\p{L})-\1/u.test(raw)) return 'Stotter nicht! Start the word cleanly.';
     return null;
   }
+  function hesitationCount(t){
+    const raw = (t||'').toLowerCase();
+    let n = (raw.match(/(^|[\s,.])(ä+h+m*|äh+m*|ö+h+m*|e+h+m+|u+h+m+|u+m{2,}|h+m{2,}|ähm+)(?=$|[\s,.!?])/g)||[]).length;
+    n += (raw.match(/\b(\p{L}{2,})[\s,.-]+\1\b/gu)||[]).length;
+    n += (raw.match(/\b(\p{L})-\1/gu)||[]).length;
+    return n;
+  }
 
-  const api = {SKILLS, MAX_HEARTS, hesitation, newRun, wrong, correct, bossCheck, bossPhaseWon, bossResult, mastery, stars, accuracy, norm, checkFree};
+  /* ---------- language detection for free talk ---------- */
+  // Word-list heuristic: umlauts and German function words vs. English function words.
+  // Ambiguous words that exist in both languages ("in", "was", "will") are left out.
+  const DE_WORDS = new Set(['ich','du','er','sie','es','wir','ihr','und','oder','aber','nicht','kein','keine','keinen','keiner',
+    'der','die','das','ein','eine','einen','einem','mit','fuer','für','auf','aus','bei','von','zu','nach',
+    'ist','sind','habe','hast','hat','haben','bin','bist','ja','nein','bitte','danke','hallo','guten','morgen','tag','abend',
+    'wie','wo','wann','warum','wer','welche','welcher','welches','noch','auch','schon','sehr','gut','gerne','gern','haette','hätte','moechte','möchte',
+    'kann','koennen','können','muss','muessen','müssen','will','wollen','weiss','weiß','glaube','denke','machen','kaufen','essen','trinken',
+    'gehen','kommen','sprechen','deutsch','broetchen','brötchen','brot','brezel','brezeln','kaffee','kuchen','tasche','tuete','tüte','euro']);
+  const EN_WORDS = new Set(['i','you','he','she','it','we','they','the','a','an','and','or','but','not','is','are','was','were',
+    'have','has','had','do','does','did','please','thanks','thank','hello','hi','good','morning','yes','no','what','where','when','why','who','how',
+    'can','could','would','should','want','wants','like','likes','buy','bread','rolls','coffee','bag','cake','water','this','that','with','for','from','to','of','my','your','english','german']);
+  function detectLanguage(t){
+    if(/[äöüß]/.test(t||'')) return 'de';               // umlauts are strong German evidence
+    const words = norm(t).split(/\s+/).filter(w=>/^[a-z]{2,}$/.test(w));
+    if(!words.length) return null;
+    let de = 0, en = 0;
+    for(const w of words){ if(DE_WORDS.has(w)) de++; else if(EN_WORDS.has(w)) en++; }
+    if(de > en && de >= 1) return 'de';
+    if(en > de && en >= 2) return 'en';
+    return null;
+  }
+
+  const api = {SKILLS, MAX_HEARTS, MAX_HINTS, HINT_COST, hesitation, hesitationCount, detectLanguage, newRun, useHint, wrong, correct, bossCheck, bossPhaseWon, bossResult, mastery, stars, accuracy, norm, checkFree};
   if(typeof module !== 'undefined') module.exports = api; else root.Scoring = api;
 })(this);

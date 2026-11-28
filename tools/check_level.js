@@ -13,11 +13,14 @@ let problems = 0; const bad = m => { problems++; console.log('  ✗ ' + m); };
 console.log('Assets');
 const files = [A.backdrop.file, ...Object.values(A.props)];
 for (const c of Object.values(A.cast)) { c.expressions.forEach(e => files.push(c.dir + e + '.svg')); if (c.boss) files.push(c.boss); }
+const standing = new Set(Object.values(L.scene.cast).flatMap(c => [c.standing, c.bossForm?.svg]).filter(Boolean));
+files.push(...standing);
 for (const f of files) {
   const p = path.join(ROOT, f);
   if (!fs.existsSync(p)) { bad('missing ' + f); continue; }
   const s = fs.readFileSync(p, 'utf8');
   if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(s) || /<script|on\w+\s*=/i.test(s)) bad('not a clean SVG: ' + f);
+  if (standing.has(f) && !/<!--[^>]*\b(shoe|boot|sneaker|foot|feet|sole)\b[^>]*-->/i.test(s)) bad('missing footwear: ' + f);
 }
 console.log(`  ${files.length} files checked`);
 
@@ -39,7 +42,10 @@ Object.values(L.scene.props).forEach(p => add(p.label));
  'der die das den dem ein eine einen hier da so sehr nur noch schon auch immer heute morgen gut schlecht ' +
  'ist sind bin bist hat habe haben hast gibt sein machen mache macht möchte möchten sind sicher was wer wie wo ' +
  'in an auf mit bei von zu für dass einer einem lustig kalt schnell langsam alles einfach vielleicht wow oh haha ' +
- 'hallo tschüss schade super genau richtig weiter einmal frühstück hunger profi popcorn hole sport gemacht verkaufen tag')
+ 'hallo tschüss schade super genau richtig weiter einmal frühstück hunger profi popcorn hole sport gemacht verkaufen tag ' +
+ 'sprich flüssig stopp sauberer satz war englisch deutsch hört ' +
+ 'natürlich toll interessant niemand fast nur überraschung auto ' +
+ 'wirklich lärm laut klar frage prüfung kaffeeklatsch meiner englisch mutig raus warte')
   .split(' ').forEach(w => vocab.add(w));
 
 let checked = 0;

@@ -205,9 +205,9 @@
      Sends the recording (if there is one) so Gemini hears the actual sounds ("Bär" vs "Bar"), plus the scene.
      Returns {language, heard, meant, german, english, corrected, objects[]} or null. */
   const blobToB64 = blob => new Promise((res, rej)=>{ const r = new FileReader(); r.onload = ()=>res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function understand({heard='', wav=null, step=null, budget=7000}={}){
+  async function understand({heard='', wav=null, step=null, budget=7000, place=null}={}){
     if(!(await status())) return null;
-    const ctx = {place: C()?.world?.place || 'a German bakery', sells: C()?.world?.menu, heard,
+    const ctx = {place: place || C()?.world?.place || 'a German bakery', sells: place ? undefined : C()?.world?.menu, heard,
                  characterAsked: step ? (step.ask || (step.npc||[]).map(n=>n.text).join(' ')) : ''};
     try {
       if(wav && wav.size < 4_000_000) ctx.audio_b64 = await blobToB64(wav);

@@ -12,6 +12,9 @@
   const BROW  = /brow/i;
   const MOUTH = /\b(mouth|lips?|teeth|tongue)\b/i;
   const ARM   = /\b(arms?|forearms?|hands?|fingers?|thumbs?)\b/i;
+  // expression features only: eyes/brows/mouth. Nose, cheeks etc. stay with the base body,
+  // so composed faces never get a "pasted on" look from different line work.
+  const FACE_DETAIL = /\b(eyes?|pupils?|iris|eyelids?|eyebrows?|brows?|mouth|lips?|teeth|tongue)\b/i;
   const svgCache = {};
 
   async function fetchSvg(url){
@@ -64,6 +67,7 @@
       g.setAttribute('stroke-width', width); g.setAttribute('stroke-linejoin', 'round'); return g; };
     const head = mk('head'), body = mk('body');
     comps.forEach(c=>{
+      if(c.closest('[data-expression-layer]')) return;
       const into = HEAD.test(c.dataset.label||'') ? head : body;
       c.querySelectorAll('path,polygon,rect,circle,ellipse').forEach(p=>{
         const q = p.cloneNode(false); q.removeAttribute('fill'); q.removeAttribute('stroke'); q.removeAttribute('id');
@@ -96,29 +100,69 @@
 
   const A = (els, frames, opt) => els.forEach(e=>e.animate(frames, Object.assign({duration:700, easing:'ease-in-out'}, opt)));
 
+  // Keep the neutral body, hair, clothing, and face silhouette in every state.
+  // Espresso's alternate drawings contribute facial details only, so a smile
+  // cannot also change the apron, anatomy, or character silhouette.
+  function composeFace(base, expression, requireAlignment=false){
+    const details = [...expression.querySelectorAll('g[data-label]')].filter(g=>FACE_DETAIL.test(g.dataset.label||''));
+    if(!details.length) return base;
+    const aligned = expression.querySelector('g[data-face-alignment]');
+    if(requireAlignment && !aligned) return base;
+    base.querySelectorAll('g[data-label]').forEach(g=>{ if(FACE_DETAIL.test(g.dataset.label||'')) g.remove(); });
+    const layer = document.createElementNS('http://www.w3.org/2000/svg','g');
+    layer.setAttribute('data-expression-layer','');
+    if(aligned) layer.setAttribute('transform',aligned.getAttribute('transform'));
+    details.forEach(g=>layer.append(g.cloneNode(true)));
+    base.append(layer);
+    return base;
+  }
+
   async function mount(container, url, opts={}){
     container.classList.add('rig');
     const body = document.createElement('div'); body.className='rig-body';
     const breathe = document.createElement('div'); breathe.className='rig-breathe';
     body.append(breathe); container.append(body);
     const bubble = document.createElement('div'); bubble.className='rig-bubble'; container.append(bubble);
-    let rig = null, blinkT = null, talkAnims = [], bubbleT = null;
+    let rig = null, blinkT = null, talkAnims = [], fightAnims = [], bubbleT = null;
+    const neutralUrl = url;
+    let neutralFrame;
 
-    async function load(u, fade){
-      const svg = parse(await fetchSvg(u));
-      if(opts.transform) await opts.transform(svg);
+    async function load(u, fade, full){
+      let svg = parse(await fetchSvg(u));
+      if(opts.modularFace && u!==neutralUrl && !full){
+        if(opts.transform) await opts.transform(svg);
+        const base = parse(await fetchSvg(neutralUrl));
+        svg = composeFace(base, svg, !!opts.neutralFeatures);
+      } else if(u===neutralUrl && opts.neutralFeatures){
+        const features = parse(await fetchSvg(opts.neutralFeatures));
+        if(opts.transform) await opts.transform(features);
+        svg = composeFace(svg, features, true);
+      } else if(opts.transform && !(opts.standing && full)) await opts.transform(svg);
       if(opts.underlay !== false) addUnderlay(svg);
       // every drawing is stacked absolutely; the newest fades in ON TOP of the fully opaque previous one
       // (never see-through), then ALL older drawings are removed, even if swaps overlapped
       const olds = [...breathe.children].filter(n=>n.tagName.toLowerCase()==='svg');
       svg.style.position='absolute'; svg.style.inset='0';
       breathe.append(svg);
+      if(opts.standing){
+        const b = full || !neutralFrame ? svg.getBBox() : neutralFrame;
+        if(b.width > 0 && b.height > 0){
+          svg.setAttribute('viewBox',`${b.x-6} ${b.y-6} ${b.width+12} ${b.height+12}`);
+          svg.setAttribute('preserveAspectRatio','xMidYMax meet');
+          if(!full) neutralFrame = b;
+        }
+      }
+      let transition;
       if(olds.length && fade){
-        svg.animate([{opacity:0},{opacity:1}],{duration:160}).onfinish=()=>{ if(breathe.lastElementChild===svg || svg.isConnected) olds.forEach(o=>o.remove()); };
+        const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : typeof fade==='number' ? fade : 160;
+        const animation = svg.animate([{opacity:0},{opacity:1}],{duration});
+        transition = animation.finished.catch(()=>{}).then(()=>olds.forEach(o=>o.remove()));
+        if(typeof fade==='number') olds.forEach(o=>o.animate([{opacity:1},{opacity:0}],{duration,fill:'forwards'}));
       } else olds.forEach(o=>o.remove());
       await new Promise(r=>requestAnimationFrame(r));
       rig = buildRig(svg);
       api.url = u; api.rig = rig;
+      if(typeof fade==='number') await transition;
       return rig;
     }
     function blinkLoop(){
@@ -127,7 +171,7 @@
     }
     const api = {
       el: container, url, rig: null,
-      async swap(u){ if(u===api.url) return; await load(u, true); },
+      async swap(u, fade=true, full=false){ if(u===api.url) return; await load(u, fade, full); },
       blink(){ if(rig?.eyes.length) A(rig.eyes, [{transform:'scaleY(1)'},{transform:'scaleY(.08)'},{transform:'scaleY(1)'}], {duration:170}); },
       nod(){
         if(rig?.ok) A(rig.head, [{transform:'none'},{transform:'translateY(9px) rotate(-2deg)'},{transform:'none'},{transform:'translateY(7px) rotate(-1deg)'},{transform:'none'}], {duration:800});
@@ -174,9 +218,17 @@
         api.stopTalk();
         if(rig?.mouth.length) talkAnims = rig.mouth.map(m=>m.animate([{transform:'scaleY(1)'},{transform:'scaleY(1.7)'},{transform:'scaleY(.7)'},{transform:'scaleY(1.4)'},{transform:'scaleY(1)'}],{duration:420,iterations:Infinity}));
         if(rig?.ok) talkAnims.push(...rig.head.map(h=>h.animate([{transform:'none'},{transform:'rotate(1.5deg)'},{transform:'rotate(-1deg)'},{transform:'none'}],{duration:1300,iterations:Infinity})));
+        else if(!rig?.ok) talkAnims.push(body.animate([{transform:'translateY(0)'},{transform:'translateY(-4px)'},{transform:'translateY(0)'}],{duration:420,iterations:Infinity}));   // sprite mode: talking bounce
         if(ms) setTimeout(api.stopTalk, ms);
       },
       stopTalk(){ talkAnims.forEach(a=>a.cancel()); talkAnims = []; },
+      // street-fighter idle for the boss form: rock foot to foot, fists up and ready
+      fightIdle(){
+        api.stopFightIdle();
+        fightAnims.push(body.animate([{transform:'translateX(-2.6%) rotate(-1.2deg)'},{transform:'translateX(2.6%) rotate(1.2deg)'}],{duration:900,direction:'alternate',iterations:Infinity,easing:'ease-in-out'}));
+        if(rig?.arms.length) rig.arms.forEach((a,i)=>fightAnims.push(a.animate([{transform:'none'},{transform:`rotate(${i%2 ? -26 : 26}deg)`,offset:.3},{transform:`rotate(${i%2 ? -20 : 20}deg)`,offset:.7},{transform:'none'}],{duration:1600,iterations:Infinity})));
+      },
+      stopFightIdle(){ fightAnims.forEach(a=>a.cancel()); fightAnims = []; },
       say(text, kind='', ms=2200){
         bubble.textContent = text; bubble.className = 'rig-bubble show ' + kind;
         clearTimeout(bubbleT); bubbleT = setTimeout(()=>bubble.className='rig-bubble', ms);
@@ -246,26 +298,28 @@
     svg.remove(); tmp.remove();
     return anchors;
   }
-  function alignFace(svg, ref){
+  function alignFace(svg, ref, standing=false){
     if(!ref) return;
     const mine = measureFace(svg);
-    const k = ['ear','eye','face'].find(k=>ref[k] && mine[k]); if(!k) return;
+    const anchors = standing ? ['face','ear','eye'] : ['ear','eye','face'];
+    const k = anchors.find(k=>ref[k] && mine[k]); if(!k) return;
     const R = ref[k], M = mine[k], s = R.w / M.w;
-    if(s < .5 || s > 2) return;   // anchor mismatch: leave the drawing alone rather than distort it
-    if(Math.abs(s-1) < .02 && Math.abs(M.cx-R.cx) < 4 && Math.abs(M.cy-R.cy) < 4) return;
+    if(s < (standing ? .07 : .5) || s > (standing ? 4 : 2)) return;
+    if(!standing && Math.abs(s-1)<.02 && Math.abs(M.cx-R.cx)<4 && Math.abs(M.cy-R.cy)<4) return;
     const g = document.createElementNS('http://www.w3.org/2000/svg','g');
     while(svg.firstChild) g.appendChild(svg.firstChild);
+    g.setAttribute('data-face-alignment','');
     g.setAttribute('transform', `translate(${R.cx - M.cx*s} ${R.cy - M.cy*s}) scale(${s})`);
     svg.appendChild(g);
   }
   async function faceFrom(url){ return measureFace(parse(await fetchSvg(url))); }
   // everything a character needs to look identical across its expression set
-  async function consistency(neutralUrl){
+  async function consistency(neutralUrl, standing=false){
     const [ref, face] = await Promise.all([paletteFrom(neutralUrl), faceFrom(neutralUrl)]);
-    return svg => { lockPalette(svg, ref); alignFace(svg, face); };
+    return svg => { lockPalette(svg, ref); alignFace(svg, face, standing); };
   }
 
   async function paletteFrom(url, only){ return palette(parse(await fetchSvg(url)), only); }
 
-  window.Rig = { mount, fetchSvg, parse, palette, lockPalette, paletteFrom, alignFace, faceFrom, consistency, addUnderlay };
+  window.Rig = { mount, fetchSvg, parse, palette, lockPalette, paletteFrom, alignFace, faceFrom, consistency, addUnderlay, composeFace };
 })();

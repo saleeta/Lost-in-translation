@@ -42,10 +42,11 @@
         m.aspect=(b.width+2*p)/(b.height+2*p);Rig.addUnderlay(svg,3);m.svg=svg;
       }catch(e){m.svg=placeholder();m.aspect=1.25;m.fallback=true;m.error=e.message;}return m;})();return m;
     }
-    function footprint(m,count,scale){
+    function footprint(m,scale){
       const faces=(cfg.faces?.()||[]).filter(f=>Number.isFinite(f.cmW)&&f.cmW>0),face=faces.length?faces.reduce((n,f)=>n+f.cmW,0)/faces.length:9;
-      const one=m.cm*face/15*(cfg.objectScale??template.objectScale??.75)*scale,n=Math.min(count||1,3);
-      return {one,n,w:one*(1+.55*(n-1)),h:one*bounds().width/bounds().height/m.aspect};
+      const unit=cfg.unitsPerCm?.() ?? face/15;
+      const width=m.cm*unit*(cfg.objectScale??template.objectScale??.75)*scale;
+      return {w:width,h:width*bounds().width/bounds().height/m.aspect};
     }
     function protectedAreas(except){
       const out=[];(cfg.faces?.()||[]).forEach(f=>out.push({...f,kind:'face'}));
@@ -53,31 +54,37 @@
       stage.querySelectorAll('.rig-bubble.show,.dir-you.show').forEach(el=>{const r=el.getBoundingClientRect();if(r.width&&r.height)out.push({...toPct(r),kind:'dialogue'});});
       Object.entries(items).forEach(([id,it])=>{if(id!==except&&it.status!=='off'&&!it.overflow&&it.rect)out.push({...it.rect,kind:'object:'+id});});return out;
     }
-    function findSpot(id,m,count,pref){
+    function findSpot(id,m,pref){
       const s=surface(),b=bounds();if(!s||!b.width||!b.height)return null;
       const blocked=protectedAreas(id);
-      for(const scale of [1,.9,.8,.7]){const fp=footprint(m,count,scale);if(!Number.isFinite(fp.w)||!Number.isFinite(fp.h)||fp.w>s.x2-s.x1)continue;
+      for(const scale of [1,.9,.8,.7]){const fp=footprint(m,scale);if(!Number.isFinite(fp.w)||!Number.isFinite(fp.h)||fp.w>s.x2-s.x1)continue;
         let best=null;for(let x=s.x1+fp.w/2;x<=s.x2-fp.w/2;x+=.5){const rect={x:x-fp.w/2,y:s.y-fp.h,w:fp.w,h:fp.h};
           if(rect.x<0||rect.y<0||rect.x+rect.w>100||rect.y+rect.h>100||blocked.some(p=>hit(rect,p)>.001))continue;
           const cost=Math.abs(x-pref)+(1-scale)*30;if(!best||cost<best.cost)best={rect,fp,scale,x,cost};}
         if(best)return best;}return null;
     }
     function render(it,m){
-      it.el.replaceChildren();for(let i=0;i<it.fp.n;i++){const svg=m.svg.cloneNode(true);svg.style.cssText=`position:absolute;bottom:0;left:${i*.55*it.fp.one/it.fp.w*100}%;width:${it.fp.one/it.fp.w*100}%;height:auto`;it.el.append(svg);}
+      const svg=m.svg.cloneNode(true);
+      svg.style.cssText='position:absolute;bottom:0;left:0;width:100%;height:100%';
+      it.el.replaceChildren(svg);
       const badge=document.createElement('span');badge.className='stg-badge';badge.textContent=it.status==='offer'?'?':it.count>1?'×'+it.count:'';it.el.append(badge);
       Object.assign(it.el.style,{left:it.rect.x+'%',top:it.rect.y+'%',width:it.rect.w+'%',height:it.rect.h+'%'});it.el.className='stg-item '+it.status;
     }
     function renderTray(){tray.replaceChildren();const extra=Object.entries(items).filter(([,it])=>it.status!=='off'&&it.overflow);tray.hidden=!extra.length;if(!extra.length)return;
       const title=document.createElement('strong');title.textContent='Packed for later';tray.append(title);
       extra.forEach(([id,it])=>{const chip=document.createElement('span');chip.className='safe-tray-item';const svg=meta[id].svg.cloneNode(true);svg.setAttribute('aria-hidden','true');chip.append(svg,document.createTextNode(`${meta[id].label}${it.count>1?' ×'+it.count:''}`));tray.append(chip);});}
-    function layout(id,pref){const it=items[id],m=meta[id],old=it.previous||it.rect,spot=findSpot(id,m,it.count,pref);it.previous=null;
+    function layout(id,pref){const it=items[id],m=meta[id],old=it.previous||it.rect;
+      const request=it.status==='reject' && cfg.requestSlot;
+      const spot=request ? {rect:request, x:request.x+request.w/2, scale:1} : findSpot(id,m,pref);
+      it.previous=null;
       if(!spot){it.overflow=true;it.rect=null;it.el.className='stg-item off';renderTray();return null;}
-      it.overflow=false;it.rect=spot.rect;it.fp=spot.fp;render(it,m);renderTray();
+      it.overflow=false;it.rect=spot.rect;render(it,m);renderTray();
       if(old&&(Math.abs(old.x-spot.rect.x)>1||Math.abs(old.y-spot.rect.y)>1)&&it.el.animate)
         it.el.animate([{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'scale(1)'}],{duration:250,easing:'ease-out'});
       return spot;}
     async function place(id,def,{count=1,status='on',from=null}={}){
-      const m=await load(id,def),token=epoch;let it=items[id],fresh=!it||it.status==='off';
+      const token=epoch,m=await load(id,def);if(token!==epoch)return null;
+      let it=items[id],fresh=!it||it.status==='off';
       if(!it){it=items[id]={el:document.createElement('div'),status:'off',count:0};layer.append(it.el);}
       if(fresh){it.el.className='stg-item loading';const wait=document.createElement('span');wait.className='stg-wait';wait.textContent=m.label+'…';it.el.replaceChildren(wait);}
       await m.ready;if(token!==epoch)return null;it.count=clamp(Number(count)||it.count||1,1,99);it.status=status;
@@ -86,7 +93,7 @@
       if(fresh&&it.el.animate){
         // Animate inside the already-cleared destination; a hand-to-counter path could cross a face.
         it.el.animate([{transform:'scale(.6)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:450,easing:'ease-out'});}
-      return {icon:m.fallback?'⚠️':'📐',text:`${m.label}${it.count>1?' ×'+it.count:''} → ${Math.round(spot.x)}% across ${surface().id}`,
+      return {icon:m.fallback?'⚠️':'📐',text:`${m.label}${it.count>1?' ×'+it.count:''} → ${status==='reject' && cfg.requestSlot ? 'request card' : surface().id}`,
         why:m.fallback?'Prepared placeholder: '+m.error:`${m.cm} cm at ${Math.round(spot.scale*100)}%; protected areas clear`};
     }
     async function remove(id,{to=null,why=''}={}){const it=items[id];if(!it||it.status==='off')return null;
@@ -104,11 +111,27 @@
       Object.assign(d.style,{left:p.x+'%',top:p.y+'%',width:p.w+'%',height:p.h+'%'});d.title=p.kind;debug.append(d);});const s=surface(),line=document.createElement('div');line.className='stg-surface';
       Object.assign(line.style,{left:s.x1+'%',width:s.x2-s.x1+'%',top:s.y+'%'});debug.append(line);}
     function reset(){epoch++;Object.values(items).forEach(it=>{it.el.getAnimations().forEach(a=>a.cancel());it.el.replaceChildren();it.el.className='stg-item off';it.status='off';it.rect=null;it.overflow=false;});renderTray();if(debugOn)showDebug(true);}
+    // boss arena: everything on the counter physically slides away before the 1-vs-1 fight
+    async function clear(){
+      epoch++;
+      const visible=Object.values(items).filter(it=>it.status!=='off');
+      await Promise.all(visible.map(async it=>{
+        const dir=(it.rect?.x??50)<50?-1:1;
+        it.el.getAnimations().forEach(a=>a.cancel());
+        if(!it.overflow && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+          const slide=it.el.animate([{transform:'none',opacity:1},{transform:`translateX(${dir*55}%) scale(.6)`,opacity:0}],{duration:450,easing:'ease-in',fill:'forwards'});
+          await slide.finished.catch(()=>{});
+          slide.cancel();
+        }
+        it.el.className='stg-item off';it.status='off';it.rect=null;it.overflow=false;
+      }));
+      renderTray();if(debugOn)showDebug(true);
+    }
     if('ResizeObserver'in window)new ResizeObserver(scheduleReflow).observe(stage);window.addEventListener('resize',scheduleReflow);
     new MutationObserver(records=>{
       if(records.some(r=>r.target.closest?.('.dir-cast,.dir-you')||r.target.classList?.contains('dir-cast')))scheduleReflow();
     }).observe(stage,{subtree:true,attributes:true,attributeFilter:['class'],childList:true});
-    return {place,remove,reset,showDebug,items,toPct,preload:(id,def)=>load(id,def),reflow};
+    return {place,remove,reset,clear,showDebug,items,toPct,preload:(id,def)=>load(id,def),reflow};
   }
   window.StageManager={create};
 })();

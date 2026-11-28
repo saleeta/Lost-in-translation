@@ -11,17 +11,19 @@ window.CAST_DE_A2_BAKERY = (function(){
       personality: 'grumpy',          // strict, short-tempered about grammar, secretly warm
       summary: 'Strict old-school baker. Short sentences, little patience for mistakes, proud of her bread. Warms up when you try hard.',
       voice: {mood:'firm', rate:.9, pitch:.95},
-      expr: {greet:'neutral', correct:'happy', wrong:'confused', offMenu:'confused', offMenuSilly:'surprised', soldOut:'sorry', bossTaunt:'confused', thanks:'happy', available:'happy'},
+      expr: {greet:'neutral', correct:'happy', wrong:'confused', offMenu:'confused', offMenuSilly:'surprised', soldOut:'sorry', bossTaunt:'confused', thanks:'happy', available:'happy', umm:'confused', english:'confused'},
       lines: {
         greet:        ['Guten Morgen. Was darf es sein?', 'Ja, bitte? Was möchten Sie?'],
-        available:    ['Ja, das haben wir. Und sonst noch etwas?', 'Gerne. Noch etwas?'],
+        available:    ['Ja, das haben wir. Und sonst noch etwas?', 'Gerne. Noch etwas?', 'Natürlich. Das haben wir.'],
         correct:      ['Gut.', 'Richtig. Weiter.', 'Sehr gut. Weiter.', 'Genau so.'],
-        wrong:        ['Wie bitte?', 'Nein, nein, nein.', 'Noch einmal, bitte. Langsam.', 'Das ist nicht richtig.'],
-        offMenu:      ['{item}? Nein! Das verkaufen wir hier nicht.', 'Das ist eine Bäckerei. {item} gibt es hier nicht.', '{item}? Nicht bei mir. Ich habe Brötchen und Kuchen.'],
+        wrong:        ['Oh, sehr schön. Nur leider nicht richtig.', 'Toll! Fast richtig. Fast.', 'Interessant. Das ist hier ganz neu.', 'Wie bitte? Das ist kein Deutsch. Noch einmal.'],
+        umm:          ['Ähm? Ähm? Nein! Sprich flüssig.', 'Kein Ähm! Noch einmal, bitte. Langsam.', 'Stopp! Ein sauberer Satz, bitte.'],
+        english:      ['Das war Englisch. Auf Deutsch, bitte!', 'Englisch? Nein! Sprich Deutsch mit mir.', 'Wir sind in Berlin. Auf Deutsch, bitte.'],
+        offMenu:      ['{item}? Natürlich. Und sonst noch ein Auto?', 'Das ist eine Bäckerei. {item} gibt es hier nicht. Überraschung!', '{item}? Toll. Ich habe Brötchen. Nur Brötchen.'],
         offMenuSilly: ['{item}?! Sind Sie sicher, dass Sie in einer Bäckerei sind?', '{item}? Nein! Das gibt es hier nicht. Hier gibt es Brötchen.'],
         soldOut:      ['Tut mir leid. Das ist leider schon ausverkauft.'],
         thanks:       ['Danke. Bis morgen.', 'Danke schön. Bis morgen.'],
-        bossTaunt:    ['Zu langsam! Schnell, bitte!', 'Ist das alles?', 'Kein Ähm in der Bäckerei!'],
+        bossTaunt:    ['Zu langsam! Mein Kaffee ist schon kalt!', 'Ist das alles? Wirklich?', 'Kein Ähm in der Bäckerei!', 'Fast! Aber nur fast.', 'Hm. Knusprig ist das noch nicht.'],
       },
     },
     jonas: {
@@ -29,12 +31,14 @@ window.CAST_DE_A2_BAKERY = (function(){
       personality: 'jolly',           // cheerful, lazy, always hungry, unhelpful jokes
       summary: 'Your flatmate. Always hungry, always joking, never helpful. Loves cake, says he does sport.',
       voice: {mood:'cheerful', rate:1.05, pitch:1.05},
-      expr: {greet:'happy', correct:'happy', wrong:'surprised', offMenu:'surprised', offMenuSilly:'happy', soldOut:'sorry', bossTaunt:'happy', thanks:'happy', available:'happy'},
+      expr: {greet:'happy', correct:'happy', wrong:'surprised', offMenu:'surprised', offMenuSilly:'happy', soldOut:'sorry', bossTaunt:'happy', thanks:'happy', available:'happy', umm:'surprised', english:'surprised'},
       lines: {
         greet:        ['Hallo! Hast du Hunger? Ich habe immer Hunger.'],
         available:    ['Super! Jetzt habe ich Hunger.'],
         correct:      ['Super! Du bist ein Profi!', 'Wow, sehr gut!'],
         wrong:        ['Oh nein. Das ist nicht gut.', 'Psst, noch einmal!'],
+        umm:          ['Ähm? Ich glaube, das war nicht flüssig.', 'Kein Ähm! Du schaffst das.'],
+        english:      ['Englisch? Frau Krüger hört das nicht gern!', 'Psst! Auf Deutsch, bitte!'],
         offMenu:      ['{item}? In einer Bäckerei? Du bist lustig!', 'Haha, {item}! Ich möchte nur Frühstück.'],
         offMenuSilly: ['{item}?! Ich hole Popcorn.'],
         soldOut:      ['Schade! Dann nehme ich Kuchen. Morgen mache ich Sport.'],
@@ -49,15 +53,22 @@ window.CAST_DE_A2_BAKERY = (function(){
     place: 'Bäckerei Krüger, a small bakery in Berlin-Neukölln',
     level: 'German A2 (Goethe-Zertifikat A2)',
     menu: ['Brötchen', 'Roggenbrot', 'Brezel', 'Laugenstange', 'Kuchen', 'Mohnbrötchen', 'Sesambrötchen'],
+    // not in this lesson, but a real German bakery sells them, so asking for them makes sense
+    plausible: ['Latte', 'Latte Macchiato', 'Cappuccino', 'Kaffee', 'Espresso', 'Tee', 'Kakao', 'Heiße Schokolade', 'Orangensaft', 'Wasser',
+                'Croissant', 'Muffin', 'Berliner', 'Donut', 'Zimtschnecke', 'Käsekuchen', 'Apfelstrudel', 'Apfelkuchen', 'Plätzchen', 'Kekse',
+                'Baguette', 'Toast', 'Vollkornbrot', 'Brot', 'Belegtes Brötchen', 'Sandwich', 'Laugenbrezel', 'Torte', 'Schokocroissant'],
     rules: [
-      'This is a bakery. It only sells what is on the menu.',
-      'Anything else (eggs, pizza, coffee, animals, objects) is not sold here: frown and say so.',
+      'This is a bakery. It sells what is on the menu and the usual bakery things (coffee, latte, croissant, cake…).',
+      'Anything a bakery would not sell (eggs, pizza, animals, objects) makes no sense here: react sarcastically and frown.',
+      'When the learner makes a grammar mistake, point it out sarcastically, but stay friendly enough to keep them going.',
       'Speak only German at A2 level, using the words of this level.',
       'Short sentences. Stay in character.',
     ],
   };
   const EXPRESSION_SET = ['neutral','happy','confused','surprised','sorry','thinking'];
   const onMenu = item => world.menu.some(m => m.toLowerCase() === String(item||'').toLowerCase().trim());
+  const isPlausible = item => { const k = String(item||'').toLowerCase().trim();
+    return world.plausible.some(p => { const q = p.toLowerCase(); return q === k || k === q + 's' || k === q + 'n' || (q.length > 4 && k.startsWith(q)); }); };
 
   // Level vocabulary (same rules as tools/check_level.js): words from this level's dialogue + a small core list.
   let vocab = null;
@@ -112,6 +123,6 @@ window.CAST_DE_A2_BAKERY = (function(){
     const text = bank[(turn++) % bank.length].replace(/\{item\}/g, vars.item || '');
     return {who, text, expr: c.expr[situation] || 'neutral', mood: c.voice.mood, situation};
   }
-  return {cast, world, line, SILLY, onMenu, promptFor, validate, levelVocab, EXPRESSION_SET};
+  return {cast, world, line, SILLY, onMenu, isPlausible, promptFor, validate, levelVocab, EXPRESSION_SET};
 })();
 window.Cast = window.CAST_DE_A2_BAKERY;

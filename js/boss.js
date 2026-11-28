@@ -48,7 +48,8 @@
       <div class="r"><span>1× Roggenbrot</span><span>4,20</span></div>
       <div class="r"><span>1× Kuchen</span><span>3,50</span></div>
       <div class="r sum"><span>SUMME</span><span id="rsum">??,?? €</span></div>`);
-    fx().append(r); return r;
+    $('#lessonDialogue').after(r);
+    return r;
   }
   function confetti(){ for(let i=0;i<3;i++) setTimeout(puff, i*250); }
 
@@ -58,7 +59,7 @@
 
   function bar(shields, hits){
     setHTML($('#shields'), html`${[0,1,2].map(i=>html`<span class="${i>=shields?'broken':''}">🥨</span>`)}`);
-    setHTML($('#mut'), html`Treffer ${[0,1,2].map(i=>html`<span class="${i<hits?'hit':''}">${i<hits?'💥':'⚪'}</span>`)}`);
+    setHTML($('#mut'), html`Hits ${[0,1,2].map(i=>html`<span class="${i<hits?'hit':''}">${i<hits?'💥':'⚪'}</span>`)}`);
   }
   function timerStart(seconds, onEnd){
     const t = $('#timer'); t.getAnimations().forEach(a=>a.cancel());
@@ -78,7 +79,7 @@
   /* ---------- fight music (assets/audio/boss-theme.mp3) ----------
      Talking is the point of the game, so the music stays in the background:
      a low base level, lower while a character speaks, almost silent while the learner records. */
-  const LEVEL = {base:.18, talk:.06, mic:.02};
+  const LEVEL = {base:.30, talk:.12, mic:.05};   // clearly audible, dialogue always on top
   const music = {
     src: 'assets/audio/boss-theme.mp3', el: null, talking:false, mic:false, fadeId:0,
     target(){ return this.mic ? LEVEL.mic : this.talking ? LEVEL.talk : LEVEL.base; },
@@ -116,8 +117,8 @@
   }
   async function punch(hits){
     const stage = $('#stage');
-    const ch = stage.querySelector('.dir-char[data-id="krueger"]');
-    ch?.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(-50%,-46%) scale(1.18)',offset:.35},{transform:'translate(-50%,-50%)'}],{duration:520,easing:'cubic-bezier(.3,1.4,.5,1)'});
+    const ch = stage.querySelector('.dir-char[data-id="krueger"] .dir-holder');
+    ch?.animate([{transform:'none'},{transform:'translateY(3%) scale(1.12)',offset:.35},{transform:'none'}],{duration:520,easing:'cubic-bezier(.3,1.4,.5,1)'});
     const fist = el('div','fist','👊'); fist.style.setProperty('--fx', (40+Math.random()*20)+'%');
     document.body.append(fist);
     await wait(260);
@@ -130,8 +131,8 @@
     await wait(500);
   }
   async function koScreen(){
-    const k = el('div','ko', html`<div><div class="ko-big">K.O.</div><h2>Du bist ausgeknockt!</h2>
-      <p>Drei Treffer. Frau Krüger ist die Meisterin der Endungen.</p><button class="primary" id="koBtn">Weiter</button></div>`);
+    const k = el('div','ko', html`<div><div class="ko-big">K.O.</div><h2>Knocked out!</h2>
+      <p>Three hits. Frau Krüger is the master of endings.</p><button class="primary" id="koBtn">Continue</button></div>`);
     document.body.append(k);
     await new Promise(res=>{ k.querySelector('#koBtn').onclick = res; });
     k.remove();
@@ -146,8 +147,25 @@
     document.body.classList.add('boss-mode');
     o.setCurQuest?.(null); setHTML($('#curquest'), html`<small>Boss</small>${B.title}`);
     let shields = 3, hits = 0; bar(shields, hits); blood(0);
+    // ElevenLabs boss voice: anger starts at 0 and rises with every mistake; her known lines are prefetched
+    if(window.Voice?.hasBossVoice?.()){
+      Voice.setBossAnger(0);
+      const known = [...B.intro.filter(n=>n.who==='krueger').map(n=>n.text), ...B.taunts, B.victory.text, B.defeat.text,
+                     ...Object.values(B.phases).flatMap(ph=>ph.steps.flatMap(st=>(st.npc||[]).filter(n=>n.who==='krueger').map(n=>n.text)))];
+      const lines = [...new Set(known)];
+      Voice.prefetchBoss(lines.slice(0, 12), [0,1]);                  // what she is likely to say first
+      setTimeout(()=>Voice.prefetchBoss(lines, [2,3,4]), 1500);        // angrier versions in the background
+    }
     const say = async (who, text)=>{ music.duck(true); await contract.showLine(who, text); music.duck(false); };
     for(const n of B.intro){ if(n.enter) await contract.enter(n.who); await say(n.who, n.text); }
+    // clear the bakery: a 1-vs-1 fight with Monster-Krüger
+    await contract.leave('jonas');
+    if(o.scene?.arena) await o.scene.arena(true);
+    const st = $('#stage');
+    st.classList.add('morphing');
+    try { if(o.scene?.morph) await o.scene.morph('krueger', true); }
+    finally { st.classList.remove('morphing'); }
+    window.dispatchEvent(new CustomEvent('sprachwelt-boss',{detail:true}));
 
     const first = B.phaseForSkill[o.skill] || 'rush';
     const phases = [first, ...ORDER.filter(p=>p!==first)];
@@ -181,10 +199,21 @@
           const takeHit = async (kind)=>{
             busy = true; stopClocks();
             hits++; bar(shields, hits);
-            await punch(hits);
-            if(kind==='wrong') await say('krueger', B.taunts[taunt++ % B.taunts.length]);
-            else await say('krueger', PUNCH_LINES[kind][Math.floor(Math.random()*PUNCH_LINES[kind].length)]);
-            if(jon % 2 === 0) contract.showLine('jonas', B.jonas[(jon/2|0) % B.jonas.length]);
+            window.Voice?.setBossAnger?.(hits);   // every mistake makes her angrier (ElevenLabs anger 0 → 4)
+            const written = kind==='wrong' ? B.taunts[taunt++ % B.taunts.length] : PUNCH_LINES[kind][Math.floor(Math.random()*PUNCH_LINES[kind].length)];
+            const EVENT = {wrong:'the learner answered wrong, you just punched them', filler:'the learner said ähm / stuttered, you just punched them',
+                           stuck:'the learner was silent for 7 seconds, you just punched them', slow:'the learner ran out of time, you just punched them'}[kind] || 'you just punched the learner';
+            if(window.CharacterAgents){
+              // both agents think at the same time: her taunt and Jonas' comment from the side
+              const kr = CharacterAgents.get('krueger').react(EVENT + ` (hit ${hits} of 3)`, {mode:'boss', fallback:written});
+              const jo = jon % 2 === 0 ? CharacterAgents.get('jonas').react(`Frau Krüger just punched the learner (${kind}). Comment from the side.`,
+                           {mode:'boss', role:'cheeky flatmate watching from the side, unhelpful but supportive', fallback: B.jonas[(jon/2|0) % B.jonas.length], fallbackExpr:'happy'}) : null;
+              const k = await kr; await say('krueger', k.text);
+              if(jo) jo.then(j=>j.text && contract.showLine('jonas', j.text));
+            } else {
+              await say('krueger', written);
+              if(jon % 2 === 0) contract.showLine('jonas', window.Cast ? Cast.line('jonas','bossTaunt').text : B.jonas[(jon/2|0) % B.jonas.length]);
+            }
             jon++;
             busy = false;
             if(hits >= KO_HITS){ signal.abort(); return; }
@@ -205,30 +234,37 @@
       if(key==='rush') stopRush();
       if(defeated){ receipt?.remove(); break; }
       if(receipt){ const s = receipt.querySelector('#rsum'); if(s) s.textContent = '13,50 €'; }
-      shields--; bar(shields, hits); Scoring.bossPhaseWon(game); o.hud(false, 15);
+      shields--; bar(shields, hits);
+      Scoring.bossPhaseWon(game); o.hud(false, 15);
       contract.react('krueger', 'surprised');
       await wait(900); receipt?.remove();
     }
     fx().replaceChildren(); stopRush();
 
     if(!defeated){
+      if(o.scene?.morph) await o.scene.morph('krueger', false);
+      if(o.scene?.arena) await o.scene.arena(false);
+      window.dispatchEvent(new CustomEvent('sprachwelt-boss',{detail:false}));
       Scoring.bossResult(game, true); o.hud(true, 25);
       confetti();
       await say(B.victory.who, B.victory.text);
-      await say('jonas', 'Wow. Ich bin beeindruckt. Und hungrig.');
+      await say('jonas', 'Wow. I am impressed. And hungry.');
       await contract.leave('jonas');
       music.stop();
       blood(0);
-      document.body.classList.remove('boss-mode');
+      document.body.classList.remove('boss-mode'); window.Voice?.setBossAnger?.(null);
       return true;
     }
     Scoring.bossResult(game, false); o.hud(true);
     music.stop();
     await koScreen();
     blood(0);
+    if(o.scene?.morph) await o.scene.morph('krueger', false);
+    if(o.scene?.arena) await o.scene.arena(false);
+    window.dispatchEvent(new CustomEvent('sprachwelt-boss',{detail:false}));
     await contract.showLine(B.defeat.who, B.defeat.text);
     await contract.leave('jonas');
-    document.body.classList.remove('boss-mode');
+    document.body.classList.remove('boss-mode'); window.Voice?.setBossAnger?.(null);
     const again = await practice(lesson, game, o.skill);
     if(again) return run(o);
     return false;
@@ -249,11 +285,11 @@
         return {p, q: s.sentence ? s.sentence : s.prompt, opts: [right, wrong].sort(()=>Math.random()-.5)};
       });
       const m = $('#modal');
-      setHTML(m, html`<div class="kicker">Kurz üben</div><h1>Quick practice</h1>
+      setHTML(m, html`<div class="kicker">Quick practice</div><h1>Quick practice</h1>
         <p class="lead">Frau Krüger won this round. Here's what tripped you up. Get these right, then try again or go back to your quest.</p>
         <div class="merken">${list.length ? list.map((p,i)=>html`<div><b>${lesson.points[p]?.title||p}</b>${lesson.points[p]?.rule||''}
           ${drills[i] ? html`<div style="margin-top:8px"><i>${drills[i].q}</i><div class="choices" style="margin-top:6px" data-i="${i}">${drills[i].opts.map(o=>html`<button data-ok="${o.ok?1:0}">${o.t}</button>`)}</div></div>` : ''}</div>`) : html`<div>Take a breath and have another go.</div>`}</div>
-        <div class="row"><button class="primary" id="fightAgain">Nochmal kämpfen</button><button id="backQuest">Zurück zur Quest</button></div>`);
+        <div class="row"><button class="primary" id="fightAgain">Fight again</button><button id="backQuest">Back to the quest</button></div>`);
       m.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{
         const ok = b.dataset.ok==='1'; b.classList.add(ok?'right':'wrong');
         if(ok) b.parentElement.querySelectorAll('button').forEach(x=>x.disabled = true);

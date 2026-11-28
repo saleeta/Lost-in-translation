@@ -1,5 +1,6 @@
 """Pre-generate art for things a bakery plausibly sells (not part of the lesson), so requests show instantly.
-Usage: python tools/gen_extras.py      (skips existing files; writes assets/de-a2-l1/extras/<slug>.svg)
+Usage: python tools/gen_extras.py [animals]
+Skips existing files. The animals group prepares the A0 silhouette art.
 """
 import json, os, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,14 +45,24 @@ def call(prompt):
     with urllib.request.urlopen(req, timeout=240) as r:
         return json.load(r)["choices"][0]["message"]["content"]
 
-for slug, what in EXTRAS.items():
-    path = safe_path(f"assets/de-a2-l1/extras/{slug}.svg")
+animals = sys.argv[1:] == ['animals']
+subjects = {
+    'ente': 'a single duck standing in side profile, with a broad duck bill and webbed feet',
+    'kaninchen': 'a single sitting rabbit in side profile with long upright ears and a round tail',
+    'pferd': 'a single standing horse in side profile, with a mane, four hooves and a long tail',
+} if animals else EXTRAS
+folder = 'assets/de-a0-animals' if animals else 'assets/de-a2-l1/extras'
+style = 'one complete animal, isolated on a transparent background, clear recognizable side profile, flat warm vector game sprite, no ground, no shadows, no text' if animals else STYLE
+
+for slug, what in subjects.items():
+    path = safe_path(f"{folder}/{slug}.svg")
     if os.path.exists(path): print("skip", slug); continue
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for attempt in range(4):
         try:
-            t = time.time(); svg = call(f"{what}, {STYLE}")
-            if "<svg" not in svg: raise ValueError("no svg")
+            t = time.time(); svg = call(f"{what}, {style}")
+            if not svg.lstrip().startswith('<svg') or not svg.rstrip().endswith('</svg>'):
+                raise ValueError('incomplete SVG')
             with open(path, "w", encoding="utf-8") as f: f.write(svg)
             print(f"ok   {slug:14s} {time.time()-t:5.1f}s", flush=True); break
         except Exception as e:

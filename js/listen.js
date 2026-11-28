@@ -14,7 +14,7 @@
     calibrateMs: 450,      // learn the room's noise floor first
     frameMs: 20,
     startFrames: 6,        // ≥120 ms of speech-like frames = speech started
-    endSilenceMs: 1100,    // this much silence after speech = you're done
+    endSilenceMs: 800,     // this much silence after speech = you're done (snappy turn-taking)
     pauseMs: 550,          // a pause this long inside an utterance counts as hesitation
     fillerMs: 400,         // steady "ähhh" this long = filled pause
     noStartMs: 7000,       // nothing said for this long = stuck
@@ -152,7 +152,7 @@
     async function end(status){
       if(stopped) return; stopped = true; clearInterval(iv); set('done');
       proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t=>t.stop()); ctx.close();
-      if(rec){ try{ rec.stop(); }catch(e){} await Promise.race([srDone, new Promise(r=>setTimeout(r,1500))]); }
+      if(rec){ try{ rec.stop(); }catch(e){} await Promise.race([srDone, new Promise(r=>setTimeout(r,600))]); }
       const metrics = { speechMs, fillers, longPauses, longestPauseMs: longestPause,
         startLatencyMs: started ? Math.round(startAt - t0) : null, noiseEvents, noiseMs };
       const wav = status==='speech' ? encodeWav(chunks, rate) : null;

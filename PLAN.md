@@ -51,7 +51,17 @@ espresso draws people with labeled parts (`eye`, `eyebrow`, `mouth`, `face`, `ha
 - **Correct:** nod, raised eyebrows, a little bounce, and a line such as "Genau!".
 - **Wrong:** head shake, frowning eyebrows, a flat mouth, and a line such as "Wie bitte?".
 
-**Rive path (later):** for main characters, import the generated SVG into the Rive editor, add bones and a state machine with `talk`, `correct` and `wrong` inputs, and swap it into the character adapter (`createCharacter` in `app.js`). The game only calls `idle / talk / react`, so nothing else changes.
+**Rive path (later):** rig the approved, layered full-body cast in Rive with states for idle, talk, correct, wrong, and boss morph. Export a `.riv` file and implement the same `swap / talk / react / fightIdle` interface used by `rig.js`. The current game uses labeled Espresso SVG parts and Web Animations; it does not yet ship a Rive file.
+
+## Scene production and runtime boundary
+
+**Before release:** Espresso generates the bakery, Frau Krüger, Jonas, every normal expression, the monster form, and their props as separate assets. A visual review must approve anatomy, opacity, consistent anchors, layer order, scale, expression transitions, and the normal-to-boss transition. The approved files and animation recipe are versioned together. Runtime code loads those files; it never asks a model to redraw a character, background, emotion, or boss form.
+
+**During a lesson:** `js/game.js` owns quests and scoring; `director.js` chooses from approved cast states and short authored dialogue; `rig.js` animates the cast; `stage-safe.js` places props without covering faces or speech. Voice reads the approved dialogue in the course language. A character's personality belongs to the lesson content, with short lines constrained to that level's vocabulary and grammar.
+
+**Only an explicit learner item request** may start an Espresso draw. It arrives as a structured `userRequest`, rather than being guessed from an NPC line or graded answer. A familiar bakery item uses its approved SVG. An unfamiliar item gets a temporary generated prop, an X if it is unavailable, and a short prewritten character reaction; it does not alter grading or the fixed scene. If drawing fails, the reply still works and the stage manager uses its placeholder.
+
+The bakery uses prepared full-body Espresso SVGs for Frau Krüger, Jonas, and the boss. Facial details come from the original expression assets. The boss reveal uses a CSS transition and an SVG crossfade. Formal asset approval is still a release step.
 
 ## Next languages
 

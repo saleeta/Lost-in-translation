@@ -20,7 +20,7 @@
   const FUNC = new Set('ich du sie er es wir ihr der die das den dem ein eine einen und oder aber bitte danke ja nein nicht kein keine noch auch gern gerne haette moechte habe haben ist sind'.split(' '));
 
   // German lines (level words only) for situations the cast bank doesn't cover
-  const LINES = {
+  const LESSON_LINES = {
     noise:     'Wie bitte? Noch einmal, bitte.',
     silence:   'Ja, bitte? Was möchten Sie?',
     unclear:   'Wie bitte? Noch einmal, bitte. Langsam.',
@@ -28,6 +28,17 @@
     onPurpose: 'Ja, gut. Und sonst?',
     english:   'Bitte auf Deutsch!',
     offTopic:  'Was? Das ist eine Bäckerei!',
+  };
+
+  // the same situations, in the boss fight: angry and sarcastic, but never insulting, no polite fillers
+  const BOSS_LINES = {
+    noise:     'Was? Ich höre nur Lärm!',
+    silence:   'Hallo? Ich warte!',
+    unclear:   'Was? Noch einmal. Laut und klar!',
+    hesitant:  'Ähm, ähm, ähm! Raus damit!',
+    onPurpose: 'Schön. Aber das war nicht die Frage!',
+    english:   'Englisch? In meiner Bäckerei? Mutig!',
+    offTopic:  'Was? Das ist eine Prüfung, kein Kaffeeklatsch!',
   };
 
   function similarity(a, b){
@@ -67,7 +78,8 @@
   }
 
   /* judge({step, transcript, metrics, status}) → {verdict, ok, heart, xpDelta, expr, line, fb, choice, hesitation} */
-  function judge({step, transcript='', metrics=null, status='speech'}){
+  function judge({step, transcript='', metrics=null, status='speech', mode='lesson'}){
+    const LINES = mode === 'boss' ? BOSS_LINES : LESSON_LINES;
     const h = hesitationOf(metrics, transcript);
     const base = {hesitation:h, heart:false, xpDelta:0, ok:false};
     if(status==='noise')   return {...base, verdict:'noise',   expr:'confused', line:LINES.noise,   fb:'Only background noise: no one spoke. Try again a bit closer to the microphone.'};
@@ -113,5 +125,5 @@
       fb:'That has nothing to do with the bakery or her question. Stay on topic.'};
   }
 
-  window.Turn = { judge, similarity, purpose, hesitationOf, LINES };
+  window.Turn = { judge, similarity, purpose, hesitationOf, LINES: LESSON_LINES, BOSS_LINES };
 })();

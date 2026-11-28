@@ -31,15 +31,36 @@ python server.py          # → http://localhost:8642/game.html
 
 The game talks to the scene only through `showLine`, `react`, `enter`/`leave` and `questResult`.
 
-## Voice (optional)
+## Voice
 
-Set `GRADIUM_API_KEY` in `.env` and restart the server. Characters then speak with Gradium's German voices (Jule for Frau Krüger, Arne for Jonas), and spoken answers are transcribed by Gradium. The key never reaches the browser. The game's own rules grade what you said; a transcript isn't treated as a pronunciation score. Without a key, the browser's German voice and speech recognition are used, and typing always works.
+Characters speak through Gradium (natural German voices) when a key is configured; otherwise the game falls back to the best German voice the browser has. The current voice mode is shown as a badge in the header ("Voice: Gradium" / "Voice: browser").
+
+**Setup (Big Berlin Hack):**
+1. Sign in to [Gradium Studio](https://studio.gradium.ai) with your hackathon email, redeem the coupon in **Billing** (100k credits), then create an API key under **API Keys**.
+2. Put it in `.env`:
+   ```
+   GRADIUM_API_KEY=gsk_...
+   ```
+3. Restart `python server.py` and verify: open http://localhost:8642/api/voice/test — you should hear Frau Krüger say "Guten Morgen! Herzlich willkommen in der Bäckerei."
+
+Defaults: **Marlene** (`GRADIUM_VOICE_KRUEGER`) for Frau Krüger, **Mats** (`GRADIUM_VOICE_JONAS`) for Jonas — both German flagship voices from the Gradium catalog. Swap them by setting the vars in `.env`; browse more at https://studio.gradium.ai/voices/library. The key stays on the server (the browser only talks to `/api/tts`), and without a key the game still works with the browser's German voice and typing.
+
+**Moods:** Gradium has no emotion parameter, so the server builds mood from its delivery controls. In the boss fight Krüger speaks with `mood:"boss"` → `temp: 1.2` (more dramatic, less flat) + `padding_bonus: -0.8` (sharper, punchier pacing); the browser fallback lowers the pitch instead. Want a completely different monster voice? Set `GRADIUM_VOICE_KRUEGER_BOSS` in `.env` to a German **character** voice from the voice library (filter: German + Character), or design a custom angry German voice with **Voice Design** and put its ID there.
+
+**Free talk:** every question has a 🎤 button — talk directly to Frau Krüger in German (Gradium STT, browser recognition as fallback). She reacts to what she hears: clean German → she nods ("Verstanden: …"); English → she frowns and scolds you auf Deutsch; filler words or stutters ("ähm…", "ich ich…") → she gets mad, and during a boss fight she **punches** you for it.
 
 ## Boss fight
 
-- **Audio:** `assets/audio/boss-theme.mp3` loops during the fight and `assets/audio/punch.mp3` plays on every punch (both git-ignored; add your own files). The music stays in the background so the talking comes first: 18% volume normally, 6% while a character speaks, 2% while you record. It fades out at the end and follows the mute button.
-- **Punches:** Frau Krüger punches you if you're stuck (7 s with no input while answering; talking into the mic counts as input), say a filler word or stutter ("äh", "ähm", "umm", "ich ich"), answer wrong, or run out of time. Each punch adds a little cartoon blood at the screen edges.
-- **3 punches = K.O.:** a K.O. screen, then a short practice round on your mistakes, then fight again or go back to the quest.
+Triggered after 3 mistakes or at 0 health: the bakery clears out for a **1-vs-1 fight** — played with your ears and your voice, like the rest of the game.
+
+- **The transformation:** the counter props physically slide away, Jonas leaves, the room darkens, and Frau Krüger slowly morphs into a bigger **monster baker** (`assets/cast/baker/monster.svg` — same face, wild hair, angry eyes, muscles, fists raised).
+- **Three rounds** of grammar/listening questions. Win: back to the lesson with +2 health. Lose all your Mut: a retry round.
+- **Audio duel (`js/battle.js`):** every mistake triggers her counter-attack — she SPEAKS German at you and you defend OUT LOUD (Gradium STT; quick buttons or typing if there is no mic):
+  - *"Brezel. Essen oder nein?"* → answer **essen / nein** by ear
+  - *"Das heißt: der Brötchen. Richtig oder falsch?"* → answer **richtig / falsch**
+  - *"Sprich mir nach: Ich hätte gern drei Brötchen."* → **repeat it aloud** (stutters and „ähm“ count as hits)
+  - Every wrong answer or silence = one hit (Mut −1). Sound waves visualize her voice (red) and yours (green); your SOUL heart pulses while you speak.
+- **Audio:** the boss theme fades in and ducks under every spoken line (30% base, 12% while talking). The lesson music-box fades out for the fight and back in afterwards.
 
 ## Scoring
 
