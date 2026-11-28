@@ -318,6 +318,7 @@
     padding:8px 8px 4px;text-align:center;box-shadow:0 8px 24px #0005;transform:scale(.3) translateY(20px);opacity:0;transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .25s}
   .reject-bubble.show{transform:none;opacity:1}
   .reject-bubble .rb-pic{height:64px;display:grid;place-items:center;color:#999;font-weight:900}
+  .reject-bubble .rb-pic.emoji{font-size:46px;line-height:1;color:initial}
   .reject-bubble .rb-pic svg{width:100%;height:100%}
   .reject-bubble .rb-x{position:absolute;inset:0 0 18px;display:grid;place-items:center;color:var(--bad);font:900 64px/1 Nunito,sans-serif;text-shadow:0 2px 0 #fff;pointer-events:none}
   .reject-bubble small{display:block;color:#2b2118;font-weight:800;font-size:12px;margin-top:2px}
@@ -400,7 +401,10 @@
   .panel .choices button, .panel .tile{background:#fffaf0;border:2px solid var(--outline);color:var(--ink-dark)}
   .bottom-overlay .choices{grid-template-columns:minmax(0,1fr);gap:6px}
   .bottom-overlay .choices button{display:flex;align-items:center;gap:9px;min-height:42px;padding:7px 11px;border:1px solid #ad8564;border-radius:6px;font-size:15px}
-  .bottom-overlay .choices button::before{content:'›';font-size:21px;line-height:1;color:#81402e;flex:none}
+  .bottom-overlay .choices button::before{content:"";width:6px;height:6px;border:solid #81402e;border-width:2px 2px 0 0;transform:rotate(45deg);flex:none}
+  .note-reference{margin-top:9px;font:800 13px Nunito,sans-serif;color:#6b442e}
+  .note-reference summary{cursor:pointer;width:fit-content;padding:3px 0}
+  .note-reference .note{margin-top:5px}
   .bottom-overlay .choices button:hover:not(:disabled){border-color:#81402e;background:#f8e4c7}
   .bottom-overlay .choices button:focus-visible,.hud-overlay button:focus-visible{outline:2px solid #b95738;outline-offset:2px}
   .panel .choices button.right{background:#dff3e6;border-color:#2f8f4e} .panel .choices button.wrong{background:#f9dedb;border-color:#b03a3a}
@@ -499,25 +503,25 @@
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 <div class="titlecard" id="titlecard"></div>
 
-<script src="rig.js?v=20261128204323"></script>
-<script src="stage-safe.js?v=20261128204323"></script>
-<script src="director.js?v=20261128204323"></script>
-<script src="js/dom.js?v=20261128204323"></script>
-<script src="js/scoring.js?v=20261128204323"></script>
-<script src="js/voice.js?v=20261128204323"></script>
-<script src="js/music.js?v=20261128204323"></script>
-<script src="content/de-a2-bakery.js?v=20261128204323"></script>
-<script src="content/de-a2-bakery.cast.js?v=20261128204323"></script>
-<script src="content/de-a2-bakery.assets.js?v=20261128204323"></script>
-<script src="js/listen.js?v=20261128204323"></script>
-<script src="js/turn.js?v=20261128204323"></script>
-<script src="js/character-agent.js?v=20261128204323"></script>
-<script src="js/agents.js?v=20261128204323"></script>
-<script src="js/bubble.js?v=20261128204323"></script>
-<script src="js/boss.js?v=20261128204323"></script>
-<script src="js/game.js?v=20261128204323"></script>
-<script src="js/request-mode.js?v=20261128204323"></script>
-<script src="js/live.js?v=20261128204323"></script>
-<script src="js/hud.js?v=20261128204323"></script>
+<script src="rig.js?v=20261128204834"></script>
+<script src="stage-safe.js?v=20261128204834"></script>
+<script src="director.js?v=20261128204834"></script>
+<script src="js/dom.js?v=20261128204834"></script>
+<script src="js/scoring.js?v=20261128204834"></script>
+<script src="js/voice.js?v=20261128204834"></script>
+<script src="js/music.js?v=20261128204834"></script>
+<script src="content/de-a2-bakery.js?v=20261128204834"></script>
+<script src="content/de-a2-bakery.cast.js?v=20261128204834"></script>
+<script src="content/de-a2-bakery.assets.js?v=20261128204834"></script>
+<script src="js/listen.js?v=20261128204834"></script>
+<script src="js/turn.js?v=20261128204834"></script>
+<script src="js/character-agent.js?v=20261128204834"></script>
+<script src="js/agents.js?v=20261128204834"></script>
+<script src="js/bubble.js?v=20261128204834"></script>
+<script src="js/boss.js?v=20261128204834"></script>
+<script src="js/game.js?v=20261128204834"></script>
+<script src="js/request-mode.js?v=20261128204834"></script>
+<script src="js/live.js?v=20261128204834"></script>
+<script src="js/hud.js?v=20261128204834"></script>
 </body>
 </html>

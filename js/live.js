@@ -58,7 +58,8 @@
     {name:'reject_item', description:'The customer asked for something no bakery would ever sell.',
      parameters:{type:'OBJECT', properties:{
        item:{type:'STRING', description:'what they asked for, German'},
-       item_english:{type:'STRING', description:'short English description for a tiny picture'}}, required:['item']}},
+       item_english:{type:'STRING', description:'short English description for a tiny picture'},
+       emoji:{type:'STRING', description:'one emoji showing the object'}}, required:['item']}},
     {name:'set_emotion', description:'Change your facial expression / mood.',
      parameters:{type:'OBJECT', properties:{
        emotion:{type:'STRING', enum:Object.keys(EXPR)}, intensity:{type:'NUMBER', description:'0 to 1'}}, required:['emotion']}},
@@ -205,7 +206,7 @@
         this.patience = Math.max(0, this.patience - 15);
         sc?.express?.('krueger', 'confused');
         window.Game?.addXp?.(-REJECT_PENALTY, `${a.item}? Not in a bakery.`);
-        (window.RejectBubble ? RejectBubble.show(a.item, a.item_english) : this.rejectBubble(a.item, a.item_english));
+        (window.RejectBubble ? RejectBubble.show(a.item, a.item_english, a.emoji) : this.rejectBubble(a.item, a.item_english));
         return {ok:true, your_patience: this.patience};
       }
       if(name === 'note_grammar_mistake'){

@@ -231,7 +231,7 @@
   function rejectObjects(u){
     (u?.objects || []).filter(o=>!o.plausible).slice(0, 2).forEach(o=>{
       const k = slug(o.german);
-      if(Date.now() - (bubbled.get(k) || 0) > 8000){ bubbled.set(k, Date.now()); window.RejectBubble?.show(o.german, o.english); }
+      if(Date.now() - (bubbled.get(k) || 0) > 8000){ bubbled.set(k, Date.now()); window.RejectBubble?.show(o.german, o.english, o.emoji); }
     });
   }
 
