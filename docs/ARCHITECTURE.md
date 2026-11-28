@@ -53,7 +53,7 @@ written lines from the cast file, in the same output shape, so the game behaves 
 
 ```
 GEMINI_API_KEY=...          # turns on the character agent
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ELEVENLABS_API_KEY=...      # boss voice
 ELEVENLABS_AGENT_ID=...     # voice is read from this agent
 GRADIUM_API_KEY=...         # normal voice + speech-to-text

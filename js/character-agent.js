@@ -12,7 +12,7 @@
    Guardrails are guidance, not a cage: the reply must be German, short and use an allowed emotion; if it is too hard
    for the level, she is asked once to say it more simply. */
 (function(){
-  const BUDGET_MS = 3500;
+  const BUDGET_MS = 5000;          // model replies take ~1.5–3.5 s; rules answer if it takes longer
   const MEMORY_TURNS = 8;
   // the model's richer emotions → the six prepared drawings + a motion strength
   const EMOTION_TO_EXPR = {neutral:'neutral', happy:'happy', amused:'happy', annoyed:'confused', angry:'confused', surprised:'surprised', sorry:'sorry', thinking:'thinking'};
@@ -103,6 +103,19 @@
               patienceDelta: {correct:8, on_topic:2, grammar:-8, silly:-12, off_topic:-15, english:-12, unclear:-3}[cat], item: v.item||'', itemEnglish:'', itemValid:false, itemSizeCm:0, feedback: v.fb || ''};
     }
   }
+
+  // React to a game event (wrong click, punch, silence, a mistake seen from the side…) in character.
+  // Returns {text, expr, anger, source}; falls back to `fallback` text if the model doesn't answer in time.
+  CharacterAgent.prototype.react = async function(event, {learnerSaid='', task=null, mode='lesson', role='', fallback='', fallbackExpr='confused', budget=4500}={}){
+    const said = learnerSaid || `(${event})`;
+    const extra = {event, ...(role ? {yourRole: role} : {})};
+    const out = await Promise.race([
+      this.respond(said, {task, mode, extra}),
+      new Promise(res=>setTimeout(()=>res(null), budget)),
+    ]);
+    if(!out || out.stale || !out.reply) return {text: fallback, expr: fallbackExpr, anger: this.angerLevel(), source:'written (agent too slow)'};
+    return {text: out.reply, expr: out.expr, anger: out.anger, source: out.source};
+  };
 
   const agents = {};
   const get = (id) => agents[id] || (agents[id] = new CharacterAgent(id));
