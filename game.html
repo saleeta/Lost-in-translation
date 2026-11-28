@@ -353,6 +353,7 @@
   .hud-overlay .tools{justify-self:end}
   .hud-overlay .tools button{background:#4b3126;border:1px solid #a37961;color:#fff5e4;min-width:36px;min-height:36px;padding:4px 7px;border-radius:7px}
   .hud-overlay .tools button:hover:not(:disabled){background:#634434}
+  .lesson-tools-toggle{display:none}
 
   /* right column */
   .side-overlay{position:fixed;right:14px;top:78px;z-index:19;width:min(250px,30vw);display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 96px);overflow:auto;padding:4px}
@@ -393,7 +394,7 @@
   .chat-line.you{align-self:flex-end;background:#2f6f5ddd} .chat-line.you b{color:#bff0dd}
   .show-chat .chatlog{max-height:45vh;overflow:auto;pointer-events:auto;mask-image:none}
   .bottom-overlay .lesson-dialogue{display:none}
-  .bottom-overlay .panel{padding:14px 16px;max-height:44vh;overflow:auto;min-height:0;border-radius:11px;border-top:5px solid #7e412e}
+  .bottom-overlay .panel{padding:14px 16px;max-height:44vh;overflow:auto;min-height:0;border-radius:11px;border-top:5px solid #7e412e;scrollbar-width:thin;scrollbar-color:#ad8564 transparent}
   .bottom-overlay .panel .waiting{color:#8c6c4f}
   .panel .ask{margin:0 0 2px;font:700 20px/1.3 Fraunces,serif;color:var(--ink-dark)}
   .panel .ask b{display:table;background:#3e291e;color:#fff4df;border-radius:4px;padding:3px 7px;font:900 12px Nunito;margin-bottom:7px}
@@ -422,15 +423,20 @@
   }
   @media (max-width:600px){
     .hud-overlay{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;top:8px;width:calc(100vw - 16px);padding:6px 8px}
-    .hud-overlay .curquest{grid-column:1/-1;grid-row:2;text-align:left;white-space:normal}
+    .hud-overlay .curquest{grid-column:1;grid-row:2;text-align:left;white-space:normal}
     .hud-overlay .curquest small{display:inline;margin-right:6px}
+    .hud-overlay .tools{grid-column:2;grid-row:1}
     .hud-overlay .tools button{min-width:40px;min-height:40px}
+    .hud-overlay .lesson-tools-toggle{display:block;grid-column:2;grid-row:2;justify-self:end;background:#4b3126;border:1px solid #a37961;border-radius:5px;color:#fff5e4;font-size:12px;padding:3px 9px;min-height:28px}
     .hud-left{gap:6px}
     .hud-overlay .combo.show{display:none}
-    .side-overlay{position:fixed;top:96px;bottom:auto;width:150px;max-height:30vh}
+    #stage.dir-stage.standing-layout{align-self:start;margin-top:clamp(105px,15dvh,140px)}
+    .side-overlay{display:none;top:98px;bottom:auto;width:min(235px,70vw);max-height:50dvh;overflow-x:hidden;scrollbar-width:thin}
+    .show-lesson-tools .side-overlay{display:flex;z-index:21}
     .bottom-overlay{width:calc(100vw - 16px)}
     .bottom-overlay .panel{padding:11px;max-height:44dvh}
     .bottom-overlay .choices button{min-height:44px}
+    body:not(.show-chat) .chatlog{max-height:64px}
   }
   @media (prefers-reduced-motion:reduce){.health-fill{transition:none}}
   /* transcript: language tag + translation under each of your lines */
@@ -439,6 +445,7 @@
   .chat-line .tr{display:block;font:700 12px Nunito;color:#f3e6cf;opacity:.85;margin-top:1px}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="animal-lesson.css">
 </head>
 <body>
 <div id="stageWrap">
@@ -455,6 +462,7 @@
       <div class="combo" id="combo">×2 Combo</div>
     </div>
     <div class="curquest" id="curquest"><small>Lesson</small>Die Bäckerei um die Ecke</div>
+    <button id="lessonToolsBtn" class="lesson-tools-toggle" type="button" aria-expanded="false" aria-controls="lessonTools">Tools</button>
     <div class="tools">
       <span class="vmode" id="vmode" hidden></span>
       <button id="transcriptBtn" title="Show the full transcript" aria-label="Transcript">💬</button>
@@ -464,7 +472,7 @@
   </header>
 
   <!-- right: Jonas' note as a checklist, hint, live talk, ask for an item -->
-  <aside class="side-overlay">
+  <aside class="side-overlay" id="lessonTools">
     <div class="jonas-note">
       <span class="pin" aria-hidden="true"></span>
       <h3>Jonas’ Zettel</h3>
@@ -503,25 +511,26 @@
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 <div class="titlecard" id="titlecard"></div>
 
-<script src="rig.js?v=20261128204834"></script>
-<script src="stage-safe.js?v=20261128204834"></script>
-<script src="director.js?v=20261128204834"></script>
-<script src="js/dom.js?v=20261128204834"></script>
-<script src="js/scoring.js?v=20261128204834"></script>
-<script src="js/voice.js?v=20261128204834"></script>
-<script src="js/music.js?v=20261128204834"></script>
-<script src="content/de-a2-bakery.js?v=20261128204834"></script>
-<script src="content/de-a2-bakery.cast.js?v=20261128204834"></script>
-<script src="content/de-a2-bakery.assets.js?v=20261128204834"></script>
-<script src="js/listen.js?v=20261128204834"></script>
-<script src="js/turn.js?v=20261128204834"></script>
-<script src="js/character-agent.js?v=20261128204834"></script>
-<script src="js/agents.js?v=20261128204834"></script>
-<script src="js/bubble.js?v=20261128204834"></script>
-<script src="js/boss.js?v=20261128204834"></script>
-<script src="js/game.js?v=20261128204834"></script>
-<script src="js/request-mode.js?v=20261128204834"></script>
-<script src="js/live.js?v=20261128204834"></script>
-<script src="js/hud.js?v=20261128204834"></script>
+<script src="rig.js?v=20261128211334"></script>
+<script src="stage-safe.js?v=20261128211334"></script>
+<script src="director.js?v=20261128211334"></script>
+<script src="js/dom.js?v=20261128211334"></script>
+<script src="js/scoring.js?v=20261128211334"></script>
+<script src="js/voice.js?v=20261128211334"></script>
+<script src="js/music.js?v=20261128211334"></script>
+<script src="content/de-a2-bakery.js?v=20261128211334"></script>
+<script src="content/de-a2-bakery.cast.js?v=20261128211334"></script>
+<script src="content/de-a2-bakery.assets.js?v=20261128211334"></script>
+<script src="js/listen.js?v=20261128211334"></script>
+<script src="js/turn.js?v=20261128211334"></script>
+<script src="js/character-agent.js?v=20261128211334"></script>
+<script src="js/agents.js?v=20261128211334"></script>
+<script src="js/bubble.js?v=20261128211334"></script>
+<script src="js/boss.js?v=20261128211334"></script>
+<script src="js/animal-lesson.js"></script>
+<script src="js/game.js?v=20261128211334"></script>
+<script src="js/request-mode.js?v=20261128211334"></script>
+<script src="js/live.js?v=20261128211334"></script>
+<script src="js/hud.js?v=20261128211334"></script>
 </body>
 </html>

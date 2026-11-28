@@ -54,15 +54,20 @@
     }
 
     // soft level check: too many words outside the level → ask once for a simpler version
+    // "talk like to a 5-year-old": short sentences, few uncommon words, nothing long
     tooHard(text){
-      const v = window.Cast?.levelVocab?.(); if(!v) return false;
-      const ws = (String(text).toLowerCase().match(/\p{L}+/gu)||[]);
+      const t = String(text);
+      const sentences = t.split(/(?<=[.!?])\s+/).filter(Boolean);
+      if(sentences.length > 2 || sentences.some(x=>x.split(/\s+/).length > 7)) return true;   // max 2 sentences, ~6 words each
+      const ws = (t.toLowerCase().match(/\p{L}+/gu)||[]);
       if(!ws.length) return true;
+      if(ws.some(w=>w.length > 13)) return true;                                                // no long compound words
+      const v = window.Cast?.levelVocab?.(); if(!v) return false;
       const unknown = ws.filter(w=>!v.has(w) && w.length > 3).length;
-      return unknown / ws.length > 0.35;
+      return unknown / ws.length > 0.2;
     }
     sane(out){
-      return out && typeof out.reply === 'string' && out.reply.trim() && out.reply.length <= 220 && EMOTION_TO_EXPR[out.emotion] !== undefined
+      return out && typeof out.reply === 'string' && out.reply.trim() && out.reply.length <= 120 && EMOTION_TO_EXPR[out.emotion] !== undefined
         && !/[a-z]{3,}\s+(the|and|you|please)\s/i.test(out.reply);   // not English
     }
 
@@ -76,7 +81,7 @@
             .then(r=>r.json()).then(d=>{ if(d.error) throw new Error(d.error); return d; });
           out = await withBudget(call(this.context(learnerSaid, task, mode, extra)), BUDGET_MS);
           if(this.sane(out) && this.tooHard(out.reply)){
-            try { const simpler = await withBudget(call(this.context(learnerSaid, task, mode, {...extra, simplify:`Say this more simply, A2 words only: "${out.reply}"`})), 2500); if(this.sane(simpler)) out = simpler; } catch(e){}
+            try { const simpler = await withBudget(call(this.context(learnerSaid, task, mode, {...extra, simplify:`Too complicated. Say it like to a 5-year-old: max 2 sentences, max 6 words each, only very common words. Was: "${out.reply}"`})), 2500); if(this.sane(simpler)) out = simpler; } catch(e){}
           }
           if(!this.sane(out)) out = null;
         } catch(e){ out = null; source = 'rules (' + e.message + ')'; }
