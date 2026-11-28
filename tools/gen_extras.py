@@ -27,6 +27,15 @@ EXTRAS = {
     "kekse": "three round butter cookies",
     "baguette": "a long French baguette",
     "sandwich": "a filled bread roll sandwich with cheese and lettuce",
+    # silly things people ask a baker for: shown tiny in a crossed-out speech bubble
+    "elefant": "a cute grey elephant",
+    "auto": "a small red car",
+    "katze": "a sitting cat",
+    "hund": "a sitting dog",
+    "fahrrad": "a bicycle",
+    "handy": "a smartphone",
+    "pizza": "a whole pizza",
+    "ei": "a single white egg",
 }
 
 def call(prompt):
