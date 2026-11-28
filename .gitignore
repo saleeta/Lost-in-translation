@@ -8,3 +8,5 @@ assets/audio/*.mp3
 assets/audio/*.wav
 assets/audio/*.ogg
 assets/audio/*.m4a
+# live drawings cache (regenerated on demand)
+assets/live-cache/
