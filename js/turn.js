@@ -1,0 +1,117 @@
+/* Turn judge: what did a spoken (or typed) turn mean in this setting, and how should the character react?
+
+   Verdicts, checked in this order:
+   noise      only background noise, no human speech     → "Wie bitte?"      no penalty, listen again
+   silence    nothing said (stuck)                        → she prompts you    no penalty in the lesson (the boss punches)
+   unclear    speech heard but no words recognised        → ask again          no penalty
+   correct    the expected answer (or a choice that's right) → happy          normal reward (less XP if you hesitated a lot)
+   wrong      a known grammar mistake / a wrong choice    → confused + rule    −1 heart
+   onPurpose  not the expected answer, but fits the scene (ordering from the menu, polite bakery talk, level German)
+                                                          → neutral, re-ask   no penalty
+   deviation  off-menu items, off-topic talk, English     → upset              −1 heart, −5 XP
+   Hesitation (many "ähm", long pauses, slow start) is flagged on every verdict and makes her impatient. */
+(function(){
+  const norm = t => (window.Scoring ? Scoring.norm(t) : String(t||'').toLowerCase()).trim();
+  const words = t => norm(t).split(/\s+/).filter(Boolean);
+  const ENGLISH = new Set(('the a an i you want would like please hello hi yes no thanks thank coffee bread roll rolls cake one two three four ' +
+                           'can have give me some and with is it this that do not dont what how much price okay ok sorry good morning bye').split(' '));
+  const POLITE = /\b(bitte|danke|haette gern|haetten gern|moechte|moechten|guten (morgen|tag|abend)|hallo|tschuess|auf wiedersehen|entschuldigung|ja gern)\b/;
+  const ORDERING = /\b(?:haette gern|moechte|nehme|haben sie|gibt es|ich brauche|ich kaufe)\s+(?:ein|eine|einen|zwei|drei|vier|fuenf|sechs|\d+)?\s*([a-z]{3,})/;
+  const FUNC = new Set('ich du sie er es wir ihr der die das den dem ein eine einen und oder aber bitte danke ja nein nicht kein keine noch auch gern gerne haette moechte habe haben ist sind'.split(' '));
+
+  // German lines (level words only) for situations the cast bank doesn't cover
+  const LINES = {
+    noise:     'Wie bitte? Noch einmal, bitte.',
+    silence:   'Ja, bitte? Was möchten Sie?',
+    unclear:   'Wie bitte? Noch einmal, bitte. Langsam.',
+    hesitant:  'Langsam. Noch einmal, bitte.',
+    onPurpose: 'Ja, gut. Und sonst?',
+    english:   'Bitte auf Deutsch!',
+    offTopic:  'Was? Das ist eine Bäckerei!',
+  };
+
+  function similarity(a, b){
+    const A = new Set(words(a).filter(w=>!FUNC.has(w))), B = new Set(words(b).filter(w=>!FUNC.has(w)));
+    if(!A.size || !B.size){ const x = norm(a), y = norm(b); return x && x === y ? 1 : 0; }
+    let inter = 0; A.forEach(w=>{ if(B.has(w) || [...B].some(v=>v.length>3 && (v.startsWith(w)||w.startsWith(v)))) inter++; });
+    return 2*inter/(A.size + B.size);
+  }
+  function hesitationOf(m, transcript){
+    m = m || {};
+    const textFillers = window.Scoring?.hesitationCount ? Scoring.hesitationCount(transcript) : 0;
+    const score = (m.fillers||0) + textFillers + (m.longPauses||0) + ((m.startLatencyMs||0) > 4000 ? 1 : 0);
+    return {score, heavy: score >= 2, fillers:(m.fillers||0)+textFillers, longPauses:m.longPauses||0, slowStart:(m.startLatencyMs||0) > 4000};
+  }
+
+  // Did the turn stay in the scene? (only used when it isn't the expected answer)
+  function purpose(transcript, step){
+    const ws = words(transcript); if(!ws.length) return {kind:'unclear'};
+    const eng = ws.filter(w=>ENGLISH.has(w)).length / ws.length;
+    if(eng >= .4 && !ws.some(w=>/ae|oe|ue|ss/.test(w))) return {kind:'english'};
+    const vocab = window.Cast?.levelVocab ? Cast.levelVocab() : new Set();
+    const fold = w => norm(w);
+    const folded = new Set([...vocab].map(fold));
+    const known = ws.filter(w=>folded.has(w) || FUNC.has(w)).length / ws.length;
+    const menu = (window.Cast?.world?.menu || []).map(fold);
+    const menuHit = ws.some(w=>menu.some(m=>w.startsWith(m.slice(0, Math.max(4, m.length-2)))));
+    const om = norm(transcript).match(ORDERING);
+    if(om){
+      const item = om[1];
+      const onMenu = menu.some(m=>item.startsWith(m.slice(0, Math.max(4, m.length-2))));
+      if(!onMenu && !folded.has(item)) return {kind:'offMenu', item: item.charAt(0).toUpperCase()+item.slice(1)};
+    }
+    const expected = [step?.model, step?.answer, ...(step?.choices||[]).filter(c=>c.ok).map(c=>c.t)].filter(Boolean).join(' ');
+    const related = expected ? similarity(transcript, expected) : 0;
+    if(known >= .6 && (menuHit || POLITE.test(norm(transcript)) || related >= .3)) return {kind:'onPurpose'};
+    return {kind:'offTopic'};
+  }
+
+  /* judge({step, transcript, metrics, status}) → {verdict, ok, heart, xpDelta, expr, line, fb, choice, hesitation} */
+  function judge({step, transcript='', metrics=null, status='speech'}){
+    const h = hesitationOf(metrics, transcript);
+    const base = {hesitation:h, heart:false, xpDelta:0, ok:false};
+    if(status==='noise')   return {...base, verdict:'noise',   expr:'confused', line:LINES.noise,   fb:'Only background noise: no one spoke. Try again a bit closer to the microphone.'};
+    if(status==='silence') return {...base, verdict:'silence', expr:'thinking', line:LINES.silence, fb:'You didn\'t say anything. Take a breath and answer: one sentence is enough.'};
+    if(!norm(transcript))  return {...base, verdict:'unclear', expr:'confused', line:LINES.unclear, fb:'I heard you, but couldn\'t make out words. Say it again, a little slower.'};
+
+    // 1) is it the expected answer?
+    let res = null;
+    if(step.type==='speak' && window.Scoring){
+      const r = Scoring.checkFree(step, transcript);
+      if(r.ok) res = {verdict:'correct'};
+      else if((step.mistakes||[]).some(m=>new RegExp(m.re,'i').test(norm(transcript)))) res = {verdict:'wrong', fb:r.fb, point:r.point};
+    } else if(step.choices){
+      const scored = step.choices.map(c=>({c, s:similarity(transcript, step.sentence ? step.sentence.replace('___', c.t) : c.t)})).sort((a,b)=>b.s-a.s);
+      const top = scored[0];
+      if(top && top.s >= .6 && (scored.length < 2 || top.s - scored[1].s >= .1)) res = top.c.ok ? {verdict:'correct', choice:top.c} : {verdict:'wrong', choice:top.c, fb:top.c.fb, point:top.c.point};
+    } else if(step.type==='tiles'){
+      const s = similarity(transcript, step.answer);
+      if(norm(transcript).replace(/[^a-z ]/g,'') === norm(step.answer)) res = {verdict:'correct'};
+      else { const m = (step.mistakes||[]).find(m=>(' '+norm(transcript)+' ').includes(' '+norm(m.has)+' ')); if(m) res = {verdict:'wrong', fb:m.fb, point:m.point}; else if(s >= .95) res = {verdict:'correct'}; }
+    }
+
+    if(res?.verdict==='correct'){
+      return {...base, ...res, ok:true, expr: h.heavy ? 'thinking' : 'happy', xpDelta: h.heavy ? -3 : 0,
+              line: h.heavy ? LINES.hesitant : null, fb: h.heavy ? 'Right, but with a lot of „ähm“ and pauses. Next time, say it in one go.' : null};
+    }
+    if(res?.verdict==='wrong') return {...base, ...res, heart:true, expr:'confused', line:null};
+
+    // 2) not the answer: does it still fit the scene?
+    const p = purpose(transcript, step);
+    if(p.kind==='onPurpose') return {...base, verdict:'onPurpose', expr:'neutral', line:LINES.onPurpose,
+      fb:'That fits the bakery, but it isn\'t what she asked. Answer her question.'};
+    if(p.kind==='unclear') return {...base, verdict:'unclear', expr:'confused', line:LINES.unclear, fb:'Say it again, a little slower.'};
+    const cast = window.Cast;
+    if(p.kind==='offMenu'){
+      const l = cast ? cast.line('krueger','offMenu',{item:p.item}) : {text:LINES.offTopic, expr:'confused'};
+      return {...base, verdict:'deviation', reason:'offMenu', item:p.item, heart:true, xpDelta:-5, expr:l.expr||'confused', line:l.text,
+              fb:`„${p.item}“ isn't sold in a bakery. Stay in the scene: order from the menu.`};
+    }
+    if(p.kind==='english') return {...base, verdict:'deviation', reason:'english', heart:true, xpDelta:-5, expr:'confused', line:LINES.english,
+      fb:'That was English. Answer in German.'};
+    return {...base, verdict:'deviation', reason:'offTopic', heart:true, xpDelta:-5, expr:'confused', line:LINES.offTopic,
+      fb:'That has nothing to do with the bakery or her question. Stay on topic.'};
+  }
+
+  window.Turn = { judge, similarity, purpose, hesitationOf, LINES };
+})();
