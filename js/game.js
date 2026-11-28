@@ -199,9 +199,10 @@
         let rec = null;
         if(!Voice.canListen()){ mic.disabled = true; mic.title = 'Speech input not available here: type your answer'; }
         mic.onclick = async ()=>{
-          if(rec){ mic.classList.remove('rec'); mic.textContent='…'; try{ input.value = await rec.stop(); } catch(e){ showFeedback(false, e.message); } rec = null; mic.textContent='🎤'; if(input.value) check.onclick(); return; }
-          try { rec = await Voice.listen(()=>panel.dispatchEvent(new Event('input'))); mic.classList.add('rec'); mic.textContent='■'; fb.className='feedback show good'; fb.textContent='Ich höre zu… tap ■ when you\'re done.'; }
-          catch(e){ showFeedback(false, e.message); rec = null; }
+          const micState = on => window.dispatchEvent(new CustomEvent('sprachwelt-mic', {detail:on}));   // music drops while you speak
+          if(rec){ mic.classList.remove('rec'); mic.textContent='…'; micState(false); try{ input.value = await rec.stop(); } catch(e){ showFeedback(false, e.message); } rec = null; mic.textContent='🎤'; if(input.value) check.onclick(); return; }
+          try { micState(true); rec = await Voice.listen(()=>panel.dispatchEvent(new Event('input'))); mic.classList.add('rec'); mic.textContent='■'; fb.className='feedback show good'; fb.textContent='Ich höre zu… tap ■ when you\'re done.'; }
+          catch(e){ micState(false); showFeedback(false, e.message); rec = null; }
         };
         check.onclick = async ()=>{
           const said = input.value.trim(); if(!said) return;

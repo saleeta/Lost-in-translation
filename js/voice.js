@@ -21,15 +21,20 @@
     return (who==='jonas' ? vs.find(v=>male.test(v.name)) : vs.find(v=>female.test(v.name))) || vs[0];
   }
 
-  function speak(text, who, {onstart, onend}={}){
+  function speak(text, who, opts={}){
+    // announce speech so background music can step aside for every line
+    const tell = on => window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:on}));
+    const onstart = ()=>{ tell(true); opts.onstart?.(); }, onend = ()=>{ tell(false); opts.onend?.(); };
     stop();
     if(state.gradium){
       return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text, who})})
         .then(r=>{ if(!r.ok) throw new Error('tts '+r.status); return r.blob(); })
         .then(b=>new Promise((res, rej)=>{
           const a = state.audio = new Audio(URL.createObjectURL(b));
-          a.onplay = ()=>onstart?.(); a.onended = ()=>{ onend?.(); res(); }; a.onerror = ()=>{ onend?.(); rej(new Error('audio')); };
-          a.play().catch(e=>{ onend?.(); rej(e); });
+          let done = false; const end = ok=>{ if(done) return; done = true; clearTimeout(guard); onend?.(); ok ? res() : rej(new Error('audio')); };
+          const guard = setTimeout(()=>{ try{ a.pause(); }catch(e){} end(true); }, 4000 + text.length*120);   // never hang on a stalled clip
+          a.onplay = ()=>onstart?.(); a.onended = ()=>end(true); a.onerror = ()=>end(false);
+          a.play().catch(()=>end(false));
         }))
         .catch(e=>{ state.gradium = false; console.warn('[voice] Gradium failed, using browser voice', e); return speakBrowser(text, who, {onstart, onend}); });
     }
@@ -40,8 +45,16 @@
     if(!v) return Promise.reject(new Error('no voice'));
     return new Promise(res=>{
       const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = .92; u.pitch = who==='jonas' ? .9 : 1.05;
-      u.onstart = ()=>onstart?.(); u.onend = u.onerror = ()=>{ onend?.(); res(); };
-      speechSynthesis.speak(u);
+      // Chrome sometimes drops an utterance silently (no start, no end, nothing queued) — especially right after
+      // cancel(). Never let the game wait on it forever: give up if it hasn't started in 1.5 s, or runs far past its length.
+      let done = false, started = false;
+      const finish = ()=>{ if(done) return; done = true; clearTimeout(noStart); clearTimeout(tooLong); onend?.(); res(); };
+      const noStart = setTimeout(()=>{ if(!started){ try{ speechSynthesis.cancel(); }catch(e){} finish(); } }, 1500);
+      const tooLong = setTimeout(finish, 2500 + text.length*110);
+      u.onstart = ()=>{ started = true; onstart?.(); };
+      u.onend = u.onerror = finish;
+      // a short gap after cancel() avoids the dropped-utterance bug in the first place
+      setTimeout(()=>speechSynthesis.speak(u), 60);
     });
   }
   function stop(){ try{ state.audio?.pause(); }catch(e){} try{ speechSynthesis.cancel(); }catch(e){} }

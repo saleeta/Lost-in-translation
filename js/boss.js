@@ -74,22 +74,39 @@
     await wait(2000); b.remove();
   }
 
-  /* ---------- fight music: drop your track at assets/audio/boss-theme.mp3 ---------- */
+  /* ---------- fight music (assets/audio/boss-theme.mp3) ----------
+     Talking is the point of the game, so the music stays in the background:
+     a low base level, lower while a character speaks, almost silent while the learner records. */
+  const LEVEL = {base:.18, talk:.06, mic:.02};
   const music = {
-    src: 'assets/audio/boss-theme.mp3', el: null,
+    src: 'assets/audio/boss-theme.mp3', el: null, talking:false, mic:false, fadeId:0,
+    target(){ return this.mic ? LEVEL.mic : this.talking ? LEVEL.talk : LEVEL.base; },
     start(){
       if(window.Voice && Voice.isMuted && Voice.isMuted()) return;
       try {
         const a = this.el = new Audio(this.src); a.loop = true; a.volume = 0;
-        a.play().then(()=>this.fade(.55, 900)).catch(()=>{ this.el = null; });   // no file / autoplay blocked: fight goes on silently
+        a.play().then(()=>this.fade(this.target(), 1200)).catch(()=>{ this.el = null; });   // no file / autoplay blocked: fight goes on silently
       } catch(e){ this.el = null; }
     },
-    fade(to, ms){ const a = this.el; if(!a) return Promise.resolve(); const from = a.volume, t0 = performance.now();
-      return new Promise(res=>{ const step = now=>{ const k = Math.min(1,(now-t0)/ms); a.volume = from+(to-from)*k; k<1 ? requestAnimationFrame(step) : res(); }; requestAnimationFrame(step); }); },
-    async stop(){ const a = this.el; if(!a) return; await this.fade(0, 700); a.pause(); this.el = null; },
-    duck(on){ if(this.el) this.fade(on ? .18 : .55, 250); },   // quieter while someone speaks
+    // timer-based fade (animation frames pause in background tabs, timers keep going)
+    fade(to, ms){ const a = this.el; if(!a) return Promise.resolve(); const id = ++this.fadeId, from = a.volume, t0 = Date.now();
+      return new Promise(res=>{ const iv = setInterval(()=>{ if(id!==this.fadeId || !this.el){ clearInterval(iv); return res(); }
+        const k = Math.min(1,(Date.now()-t0)/ms); a.volume = Math.max(0, Math.min(1, from+(to-from)*k)); if(k>=1){ clearInterval(iv); res(); } }, 30); }); },
+    stop(){ const a = this.el; if(!a) return; this.el = null; this.fadeId++; const from = a.volume, t0 = Date.now();
+      const iv = setInterval(()=>{ const k = Math.min(1,(Date.now()-t0)/800); a.volume = from*(1-k); if(k>=1){ clearInterval(iv); a.pause(); } }, 30); },
+    duck(on){ this.talking = on; if(this.el) this.fade(this.target(), 250); },
+    micOn(on){ this.mic = on; if(this.el) this.fade(this.target(), 200); },
   };
   window.addEventListener('sprachwelt-mute', e=>{ if(!music.el) return; if(e.detail) music.el.pause(); else music.el.play().catch(()=>{}); });
+  window.addEventListener('sprachwelt-mic', e=>music.micOn(!!e.detail));
+  window.addEventListener('sprachwelt-speaking', e=>music.duck(!!e.detail));
+
+  /* ---------- punch sound (assets/audio/punch.mp3) ---------- */
+  const punchSfx = { src:'assets/audio/punch.mp3', volume:.45 };
+  function playPunch(){
+    if(window.Voice && Voice.isMuted && Voice.isMuted()) return;
+    try { const a = new Audio(punchSfx.src); a.volume = punchSfx.volume; a.play().catch(()=>{}); } catch(e){}
+  }
 
   /* ---------- the punch ---------- */
   function blood(level){
@@ -103,6 +120,7 @@
     const fist = el('div','fist','👊'); fist.style.setProperty('--fx', (40+Math.random()*20)+'%');
     document.body.append(fist);
     await wait(260);
+    playPunch();
     const pow = el('div','pow', ['POW!','BAM!','WUMMS!'][hits-1] || 'POW!'); document.body.append(pow);
     const flash = el('div','hitflash'); document.body.append(flash);
     document.body.classList.add('hit-shake'); setTimeout(()=>document.body.classList.remove('hit-shake'), 520);
@@ -198,13 +216,13 @@
       await say(B.victory.who, B.victory.text);
       await say('jonas', 'Wow. Ich bin beeindruckt. Und hungrig.');
       await contract.leave('jonas');
-      await music.stop();
+      music.stop();
       blood(0);
       document.body.classList.remove('boss-mode');
       return true;
     }
     Scoring.bossResult(game, false); o.hud(true);
-    await music.stop();
+    music.stop();
     await koScreen();
     blood(0);
     await contract.showLine(B.defeat.who, B.defeat.text);

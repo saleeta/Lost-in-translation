@@ -22,7 +22,7 @@
       if(typeof raw!=='string'||raw.length>1500000||!/<svg\b/i.test(raw))throw Error('Invalid SVG');
       const svg=Rig.parse(raw);if(svg.localName!=='svg'||svg.querySelector('parsererror')||svg.querySelectorAll('*').length>12000)throw Error('Malformed SVG');
       svg.querySelectorAll('script,foreignObject,image,feImage,iframe,object,embed,a,style,animate,animateMotion,animateTransform,set').forEach(n=>n.remove());
-      svg.querySelectorAll('*').forEach(n=>{for(const a of [...n.attributes]){
+      [svg,...svg.querySelectorAll('*')].forEach(n=>{for(const a of [...n.attributes]){
         if(/^on/i.test(a.name)||/^(href|xlink:href)$/i.test(a.name)&&!a.value.startsWith('#')||/url\s*\(/i.test(a.value)&&!/url\s*\(\s*#[-\w]+\s*\)/i.test(a.value))n.removeAttribute(a.name);
       }});return svg;
     }
@@ -70,8 +70,12 @@
     function renderTray(){tray.replaceChildren();const extra=Object.entries(items).filter(([,it])=>it.status!=='off'&&it.overflow);tray.hidden=!extra.length;if(!extra.length)return;
       const title=document.createElement('strong');title.textContent='Packed for later';tray.append(title);
       extra.forEach(([id,it])=>{const chip=document.createElement('span');chip.className='safe-tray-item';const svg=meta[id].svg.cloneNode(true);svg.setAttribute('aria-hidden','true');chip.append(svg,document.createTextNode(`${meta[id].label}${it.count>1?' ×'+it.count:''}`));tray.append(chip);});}
-    function layout(id,pref){const it=items[id],m=meta[id],spot=findSpot(id,m,it.count,pref);if(!spot){it.overflow=true;it.rect=null;it.el.className='stg-item off';renderTray();return null;}
-      it.overflow=false;it.rect=spot.rect;it.fp=spot.fp;render(it,m);renderTray();return spot;}
+    function layout(id,pref){const it=items[id],m=meta[id],old=it.previous||it.rect,spot=findSpot(id,m,it.count,pref);it.previous=null;
+      if(!spot){it.overflow=true;it.rect=null;it.el.className='stg-item off';renderTray();return null;}
+      it.overflow=false;it.rect=spot.rect;it.fp=spot.fp;render(it,m);renderTray();
+      if(old&&(Math.abs(old.x-spot.rect.x)>1||Math.abs(old.y-spot.rect.y)>1)&&it.el.animate)
+        it.el.animate([{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'scale(1)'}],{duration:250,easing:'ease-out'});
+      return spot;}
     async function place(id,def,{count=1,status='on',from=null}={}){
       const m=await load(id,def),token=epoch;let it=items[id],fresh=!it||it.status==='off';
       if(!it){it=items[id]={el:document.createElement('div'),status:'off',count:0};layer.append(it.el);}
@@ -79,25 +83,31 @@
       await m.ready;if(token!==epoch)return null;it.count=clamp(Number(count)||it.count||1,1,99);it.status=status;
       const pref=it.rect&&!fresh?it.rect.x+it.rect.w/2:from?.x??50,spot=layout(id,pref);
       if(!spot)return {icon:'📦',text:`${m.label} moved to the overflow tray`,why:'No clear counter spot; important areas stay visible'};
-      if(fresh&&from&&it.el.animate){const s=bounds(),dx=(from.x-spot.x)/100*s.width,dy=(from.y-spot.rect.y)/100*s.height;
-        it.el.animate([{transform:`translate(${dx}px,${dy}px) scale(.35)`,opacity:0},{transform:'none',opacity:1}],{duration:650,easing:'ease-out'});}
+      if(fresh&&it.el.animate){
+        // Animate inside the already-cleared destination; a hand-to-counter path could cross a face.
+        it.el.animate([{transform:'scale(.6)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:450,easing:'ease-out'});}
       return {icon:m.fallback?'⚠️':'📐',text:`${m.label}${it.count>1?' ×'+it.count:''} → ${Math.round(spot.x)}% across ${surface().id}`,
         why:m.fallback?'Prepared placeholder: '+m.error:`${m.cm} cm at ${Math.round(spot.scale*100)}%; protected areas clear`};
     }
     async function remove(id,{to=null,why=''}={}){const it=items[id];if(!it||it.status==='off')return null;
       it.status='off';it.overflow=false;renderTray();const label=meta[id]?.label||id,rect=it.rect;it.rect=null;
-      if(rect&&it.el.animate){const s=bounds(),dx=to?(to.x-(rect.x+rect.w/2))/100*s.width:0,dy=to?(to.y-rect.y)/100*s.height:20;
-        const a=it.el.animate([{transform:'none',opacity:1},{transform:`translate(${dx}px,${dy}px) scale(.4)`,opacity:0}],{duration:500,easing:'ease-in'});
-        a.onfinish=()=>{if(it.status==='off')it.el.className='stg-item off';};}else it.el.className='stg-item off';
+      if(rect&&it.el.animate){
+        const a=it.el.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.6)',opacity:0}],{duration:400,easing:'ease-in'});
+        await a.finished.catch(()=>{});
+      }
+      if(it.status==='off')it.el.className='stg-item off';
       scheduleReflow();return {icon:'📐',text:`${label} leaves ${to?'back to the speaker':'the counter'}`,why};}
     function reflow(){queued=false;const active=Object.entries(items).filter(([,it])=>it.status!=='off');
-      active.forEach(([,it])=>{it.overflow=true;it.rect=null;it.el.className='stg-item off';});active.forEach(([id])=>layout(id,50));if(debugOn)showDebug(true);}
+      active.forEach(([,it])=>{it.previous=it.rect;it.overflow=true;it.rect=null;it.el.className='stg-item off';});active.forEach(([id])=>layout(id,50));if(debugOn)showDebug(true);}
     function scheduleReflow(){if(!queued){queued=true;requestAnimationFrame(reflow);}}
     function showDebug(on){debugOn=on;debug.replaceChildren();if(!on)return;protectedAreas(null).forEach(p=>{const d=document.createElement('div');d.className='stg-zone '+(p.kind==='face'?'face':p.kind.startsWith('object:')?'obj':'zone');
       Object.assign(d.style,{left:p.x+'%',top:p.y+'%',width:p.w+'%',height:p.h+'%'});d.title=p.kind;debug.append(d);});const s=surface(),line=document.createElement('div');line.className='stg-surface';
       Object.assign(line.style,{left:s.x1+'%',width:s.x2-s.x1+'%',top:s.y+'%'});debug.append(line);}
     function reset(){epoch++;Object.values(items).forEach(it=>{it.el.getAnimations().forEach(a=>a.cancel());it.el.replaceChildren();it.el.className='stg-item off';it.status='off';it.rect=null;it.overflow=false;});renderTray();if(debugOn)showDebug(true);}
     if('ResizeObserver'in window)new ResizeObserver(scheduleReflow).observe(stage);window.addEventListener('resize',scheduleReflow);
+    new MutationObserver(records=>{
+      if(records.some(r=>r.target.closest?.('.dir-cast,.dir-you')||r.target.classList?.contains('dir-cast')))scheduleReflow();
+    }).observe(stage,{subtree:true,attributes:true,attributeFilter:['class'],childList:true});
     return {place,remove,reset,showDebug,items,toPct,preload:(id,def)=>load(id,def),reflow};
   }
   window.StageManager={create};

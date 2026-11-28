@@ -37,7 +37,7 @@ Set `GRADIUM_API_KEY` in `.env` and restart the server. Characters then speak wi
 
 ## Boss fight
 
-- **Music:** put your track at `assets/audio/boss-theme.mp3`. It loops while the fight runs, gets quieter while someone speaks, fades out at the end and follows the mute button. Audio files there are git-ignored.
+- **Audio:** `assets/audio/boss-theme.mp3` loops during the fight and `assets/audio/punch.mp3` plays on every punch (both git-ignored; add your own files). The music stays in the background so the talking comes first: 18% volume normally, 6% while a character speaks, 2% while you record. It fades out at the end and follows the mute button.
 - **Punches:** Frau Krüger punches you if you're stuck (7 s with no input while answering; talking into the mic counts as input), say a filler word or stutter ("äh", "ähm", "umm", "ich ich"), answer wrong, or run out of time. Each punch adds a little cartoon blood at the screen edges.
 - **3 punches = K.O.:** a K.O. screen, then a short practice round on your mistakes, then fight again or go back to the quest.
 
