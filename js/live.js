@@ -153,9 +153,14 @@
         for(const p of sc.modelTurn?.parts || []){
           if(p.inlineData?.data && /audio/.test(p.inlineData.mimeType || 'audio')) this.play(p.inlineData.data);
         }
-        if(sc.inputTranscription?.text){ if(this.lastWho !== 'you'){ this.turnId = (this.turnId||0)+1; this.lastWho = 'you'; } this.log('you', sc.inputTranscription.text); }
+        if(sc.inputTranscription?.text){ if(this.lastWho !== 'you'){ this.turnId = (this.turnId||0)+1; this.lastWho = 'you'; this.youText = ''; } this.youText = (this.youText||'') + sc.inputTranscription.text; this.log('you', sc.inputTranscription.text); }
         if(sc.outputTranscription?.text){
-          if(this.lastWho !== 'her'){ this.turnId = (this.turnId||0)+1; this.lastWho = 'her'; this.herText = ''; }
+          if(this.lastWho !== 'her'){
+            // the learner's turn just ended: understand it (language + translation) for the transcript
+            const yours = (this.youText || '').trim(); this.youText = '';
+            if(yours && window.Agents?.understand) Agents.understand({heard: yours}).then(u=>u && Agents.annotate(u, '.chat-line.live.you'));
+            this.turnId = (this.turnId||0)+1; this.lastWho = 'her'; this.herText = '';
+          }
           this.herText += sc.outputTranscription.text; this.log('her', sc.outputTranscription.text);
           this.krueger?.rig?.say(this.herText.trim(), '', 4000);
         }
@@ -200,7 +205,7 @@
         this.patience = Math.max(0, this.patience - 15);
         sc?.express?.('krueger', 'confused');
         window.Game?.addXp?.(-REJECT_PENALTY, `${a.item}? Not in a bakery.`);
-        this.rejectBubble(a.item, a.item_english);
+        (window.RejectBubble ? RejectBubble.show(a.item, a.item_english) : this.rejectBubble(a.item, a.item_english));
         return {ok:true, your_patience: this.patience};
       }
       if(name === 'note_grammar_mistake'){

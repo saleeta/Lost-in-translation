@@ -81,12 +81,13 @@
       } catch(e){ return {...fallback, source:'rules (agent '+e.message+')'}; }
     },
     // a free answer that isn't the exact expected one: does it still fit the learner's purpose?
-    async turn(who, step, transcript, gen){
+    async turn(who, step, transcript, gen, mode='lesson'){
       if(!(await status())) return null;
       try {
         const expected = [step.model, step.answer, ...(step.choices||[]).filter(c=>c.ok).map(c=>c.t)].filter(Boolean);
         const asked = (step.npc||[]).map(n=>n.text).join(' ');
-        const v = await withBudget(callAgent('turn', sceneContext(who, {characterAsked: asked, task: step.prompt, expectedAnswers: expected, learnerSaid: transcript})), AGENT_BUDGET_MS);
+        const tone = mode === 'boss' ? 'BOSS FIGHT: the character is furious and humorously sarcastic. No polite words (no bitte/danke), never insulting, keep it light and funny.' : 'normal lesson tone';
+        const v = await withBudget(callAgent('turn', sceneContext(who, {characterAsked: asked, task: step.prompt, expectedAnswers: expected, learnerSaid: transcript, tone})), AGENT_BUDGET_MS);
         if(gen !== undefined && gen !== generation) return null;
         return {...v, source:'agent'};
       } catch(e){ return null; }
@@ -135,18 +136,104 @@
   }
 
   /* ---------- full turn judgement: instant rules first, the agent for everything else ---------- */
-  async function judgeTurn({step, transcript, metrics, status:st, who='krueger'}){
-    const gen = ++generation;
-    const base = window.Turn.judge({step, transcript, metrics, status:st});
-    // exact answers, known mistakes, noise and silence are decided instantly without the agent
-    if(['correct','wrong','noise','silence','unclear'].includes(base.verdict)) return base;
-    const v = await SceneAgent.turn(who, step, transcript, gen);
-    if(!v) return {...base, source:'rules'};
-    const reply = safeReply(who, v.reply ? {text:v.reply, expr:v.expr} : null, v.valid ? 'available' : (v.verdict==='wrong' ? 'wrong' : 'offMenu'), {item:v.item||''});
-    if(v.verdict === 'onPurpose' || v.valid) return {...base, verdict:'onPurpose', heart:false, xpDelta:0, expr:reply.expr, line:reply.text, fb:v.reason, source:'agent'};
-    if(v.verdict === 'wrong') return {...base, verdict:'wrong', heart:true, xpDelta:0, expr:reply.expr, line:reply.text, fb:v.reason, source:'agent'};
-    return {...base, verdict:'deviation', reason:'agent', heart:true, xpDelta:-5, expr:reply.expr, line:reply.text, fb:v.reason, source:'agent'};
+  /* ---------- a learner turn → the character agent ----------
+     Exact lesson answers are still graded deterministically (fair, repeatable scoring), but what she says and
+     feels comes from her CharacterAgent (persona + memory + mood + the model). Free-form talk is judged by the agent. */
+  const scene = () => document.getElementById('stage')?.sprachweltController;
+  const bubbled = new Map();   // slug → time: things already shown in the ✕ bubble (no duplicates)
+  function showItem(out){
+    if(!out.item) return;
+    if(!out.itemValid){   // things the place wouldn't have → only the small ✕ speech bubble, never a big card on the stage
+      const k = slug(out.item);
+      if(Date.now() - (bubbled.get(k) || 0) > 8000){ bubbled.set(k, Date.now()); window.RejectBubble?.show(out.item, out.itemEnglish); }
+      return;
+    }
+    const sc = scene(), sm = sc?.stageManager; if(!sm) return;
+    const id = 'say-' + slug(out.item);
+    (async ()=>{
+      const def = await ImageAgent.resolve(ImageAgent.def(out.item, out.itemSizeCm, out.itemEnglish));
+      try { await sm.place(id, def, {count:1, status: out.itemValid ? 'on' : 'reject', from:{x:62, y:42}}); } catch(e){ return; }
+      if(!out.itemValid) setTimeout(()=>sm.remove(id, {why:'not here'}), 3500);
+    })();
+  }
+  async function judgeTurn({step, transcript, metrics, status:st, who='krueger', mode='lesson', understood=null}){
+    const base = window.Turn.judge({step, transcript, metrics, status:st, mode});
+    // no words to work with (noise / silence / unintelligible): instant, no model call
+    if(['noise','silence','unclear'].includes(base.verdict) || !window.CharacterAgents) return base;
+    const agent = CharacterAgents.get(who);
+    scene()?.express?.(who, 'thinking');   // she visibly considers what you said while the model answers
+    const task = {asked:(step.npc||[]).map(n=>n.text).join(' '), prompt:step.prompt, step,
+                  expected:[step.model, step.answer, ...(step.choices||[]).filter(c=>c.ok).map(c=>c.t)].filter(Boolean)};
+    const extra = metrics ? {hesitation:{fillers:metrics.fillers||0, longPauses:metrics.longPauses||0}} : {};
+    if(understood) Object.assign(extra, {learnerLanguage: understood.language, learnerMeant: understood.meant, inEnglish: understood.english,
+                                         objectsMentioned: (understood.objects||[]).map(o=>({name:o.german, wouldThisPlaceHaveIt:o.plausible}))});
+    const out = await agent.respond(transcript, {task, mode, extra});
+    if(out.stale) return {...base, verdict:'unclear', line:null};
+    if(mode === 'boss' && window.Voice?.setBossAnger) Voice.setBossAnger(Math.max(Voice.bossAnger?.() ?? 0, out.anger));
+    showItem(out);
+    const said = {expr: out.expr, line: out.reply, intensity: out.intensity, mood: out.mood, patience: out.patience, source: out.source, fb: out.feedback || base.fb};
+    const j = out.judgement || {};
+    // deterministic grading wins for the lesson's exact answers and known mistakes
+    if(base.verdict === 'correct') return {...base, ...said, fb: base.fb || null};
+    if(base.verdict === 'wrong')   return {...base, ...said, fb: base.fb || out.feedback};
+    // everything else: the agent's judgement
+    switch(j.category){
+      case 'correct':   return j.answersTask && !j.grammarIssue ? {...base, ...said, verdict:'correct', ok:true, heart:false, xpDelta:0}
+                                                                : {...base, ...said, verdict:'onPurpose', heart:false, xpDelta:0};
+      case 'on_topic':  return {...base, ...said, verdict:'onPurpose', heart:false, xpDelta:0};
+      case 'grammar':   return {...base, ...said, verdict:'wrong', heart:true, xpDelta:0, fb: j.grammarIssue || out.feedback};
+      case 'unclear':   return {...base, ...said, verdict:'unclear', heart:false, xpDelta:0};
+      default:          return {...base, ...said, verdict:'deviation', reason:j.category, heart:true, xpDelta:-5};   // silly, rude, off_topic, english
+    }
   }
 
-  window.Agents = { SceneAgent, ImageAgent, handleRequest, judgeTurn, status, slug, AGENT_BUDGET_MS };
+  /* ---------- item requests ("Haben Sie …?") through the same agent ---------- */
+  async function requestViaAgent(sc, item, opts={}){
+    const who = opts.who || 'krueger';
+    const utterance = opts.utterance || `Haben Sie ${item}?`;
+    const asked = sc.line({speaker:'you', text: utterance});
+    const out = window.CharacterAgents ? await CharacterAgents.get(who).respond(utterance, {mode:'lesson', extra:{requestedItem:item}}) : null;
+    if(!out || out.stale) return handleRequest(sc, item, opts);
+    const picked = {...out, item: out.item || item};
+    showItem(picked);
+    await asked;
+    await sc.line({speaker:who, text:out.reply, cues:{expr:{[who]:out.expr}}});
+    return {verdict:{valid: !!out.itemValid, reason: out.feedback, source: out.source}, reply:out};
+  }
+
+  /* ---------- understanding agent: what exactly did the learner say? ----------
+     Sends the recording (if there is one) so Gemini hears the actual sounds ("Bär" vs "Bar"), plus the scene.
+     Returns {language, heard, meant, german, english, corrected, objects[]} or null. */
+  const blobToB64 = blob => new Promise((res, rej)=>{ const r = new FileReader(); r.onload = ()=>res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+  async function understand({heard='', wav=null, step=null, budget=7000}={}){
+    if(!(await status())) return null;
+    const ctx = {place: C()?.world?.place || 'a German bakery', sells: C()?.world?.menu, heard,
+                 characterAsked: step ? (step.ask || (step.npc||[]).map(n=>n.text).join(' ')) : ''};
+    try {
+      if(wav && wav.size < 4_000_000) ctx.audio_b64 = await blobToB64(wav);
+      const r = await withBudget(fetch('/api/understand', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(ctx)}).then(r=>r.json()), budget);
+      return r.error ? null : r;
+    } catch(e){ return null; }
+  }
+  // put the language and the translation under the learner's latest line in the transcript
+  function annotate(u, selector='.chat-line.you'){
+    if(!u) return;
+    const lines = document.querySelectorAll('#chatlog ' + selector); const line = lines[lines.length - 1];
+    if(!line || line.querySelector('.tr')) return;
+    const span = line.querySelector('span');
+    if(span && u.heard) span.textContent = u.heard;                       // exactly what was said
+    const tag = document.createElement('i'); tag.className = 'lang lang-' + u.language; tag.textContent = (u.language || '').toUpperCase();
+    const tr = document.createElement('small'); tr.className = 'tr';
+    tr.textContent = u.language === 'en' ? 'DE: ' + (u.german || '') : 'EN: ' + (u.english || '');
+    line.prepend(tag); line.append(tr);
+  }
+  // objects the place would never have → the shared ✕ bubble (espresso draws them from the English description)
+  function rejectObjects(u){
+    (u?.objects || []).filter(o=>!o.plausible).slice(0, 2).forEach(o=>{
+      const k = slug(o.german);
+      if(Date.now() - (bubbled.get(k) || 0) > 8000){ bubbled.set(k, Date.now()); window.RejectBubble?.show(o.german, o.english); }
+    });
+  }
+
+  window.Agents = { SceneAgent, ImageAgent, handleRequest, requestViaAgent, judgeTurn, understand, annotate, rejectObjects, status, slug, AGENT_BUDGET_MS };
 })();
