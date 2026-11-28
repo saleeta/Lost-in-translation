@@ -50,21 +50,23 @@
   function canListen(){ return !!(navigator.mediaDevices?.getUserMedia && state.gradium) || !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
 
   // returns {stop(): Promise<string>, cancel()}
-  async function listen(){
-    if(state.gradium && navigator.mediaDevices?.getUserMedia) return recordForGradium();
+  // onActivity fires while the learner is actually making sound (used to tell "talking" from "stuck")
+  async function listen(onActivity){
+    if(state.gradium && navigator.mediaDevices?.getUserMedia) return recordForGradium(onActivity);
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if(!SR) throw new Error('Speech input is not available in this browser. Type your answer instead.');
-    const rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = false; rec.continuous = true;
+    const rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = true;
     let text = '', done, failed;
     const finished = new Promise((res, rej)=>{ done = res; failed = rej; });
-    rec.onresult = e=>{ text = [...e.results].map(r=>r[0].transcript).join(' '); };
+    rec.onresult = e=>{ text = [...e.results].map(r=>r[0].transcript).join(' '); onActivity?.(); };
+    rec.onsoundstart = rec.onspeechstart = ()=>onActivity?.();
     rec.onerror = e=>failed(new Error(e.error==='not-allowed' ? 'Microphone access was denied. Type your answer instead.' : 'Speech input failed ('+e.error+'). Type your answer instead.'));
     rec.onend = ()=>done(text);
     rec.start();
     return { stop(){ rec.stop(); return finished; }, cancel(){ rec.abort(); } };
   }
 
-  async function recordForGradium(){
+  async function recordForGradium(onActivity){
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true}}); }
     catch(e){ throw new Error('Microphone access was denied. Type your answer instead.'); }
@@ -72,7 +74,12 @@
     const src = ctx.createMediaStreamSource(stream);
     const proc = ctx.createScriptProcessor(4096, 1, 1);
     const chunks = [];
-    proc.onaudioprocess = e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    let lastAct = 0;
+    proc.onaudioprocess = e=>{
+      const d = new Float32Array(e.inputBuffer.getChannelData(0)); chunks.push(d);
+      let sum = 0; for(let i=0;i<d.length;i+=4) sum += d[i]*d[i];
+      if(Math.sqrt(sum/(d.length/4)) > .02 && performance.now()-lastAct > 300){ lastAct = performance.now(); onActivity?.(); }
+    };
     src.connect(proc); proc.connect(ctx.destination);
     const end = ()=>{ proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t=>t.stop()); ctx.close(); };
     return {
@@ -99,7 +106,8 @@
   const api = {
     init, speak, stop, listen, canListen,
     enabled(){ return !state.muted && (state.gradium || state.browserVoices.length>0); },
-    setMuted(m){ state.muted = m; if(m) stop(); },
+    setMuted(m){ state.muted = m; if(m) stop(); window.dispatchEvent(new CustomEvent('sprachwelt-mute', {detail:m})); },
+    isMuted(){ return state.muted; },
     mode(){ return state.gradium ? 'gradium' : state.browserVoices.length ? 'browser' : 'text'; },
   };
   window.Voice = api;

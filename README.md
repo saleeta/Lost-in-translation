@@ -21,7 +21,7 @@ python server.py          # → http://localhost:8642/game.html
 |---|---|
 | `js/game.js` | Lesson flow, quest steps (note, choice, gap, tiles, listen, pay, speak), HUD, side panel, end screen |
 | `js/scoring.js` | Pure scoring: hearts, XP, mastery, stars, boss triggers, answer checking (formula documented at the top) |
-| `js/boss.js` | "Frau Krüger und die letzte Brezel": three arcade phases, Mut bar, practice round on defeat |
+| `js/boss.js` | "Frau Krüger und die letzte Brezel": three arcade phases, fight music, punches, K.O. screen, practice round |
 | `js/voice.js` | Gradium TTS/STT through the server, falling back to the browser's voice, then text only |
 | `content/de-a2-bakery.js` | All lesson content: scene, quests, grammar points, boss lines. Add new levels as new content files |
 | `director.js` | Decides what happens on stage per line (cast, objects, expressions) |
@@ -34,6 +34,12 @@ The game talks to the scene only through `showLine`, `react`, `enter`/`leave` an
 ## Voice (optional)
 
 Set `GRADIUM_API_KEY` in `.env` and restart the server. Characters then speak with Gradium's German voices (Jule for Frau Krüger, Arne for Jonas), and spoken answers are transcribed by Gradium. The key never reaches the browser. The game's own rules grade what you said; a transcript isn't treated as a pronunciation score. Without a key, the browser's German voice and speech recognition are used, and typing always works.
+
+## Boss fight
+
+- **Music:** put your track at `assets/audio/boss-theme.mp3`. It loops while the fight runs, gets quieter while someone speaks, fades out at the end and follows the mute button. Audio files there are git-ignored.
+- **Punches:** Frau Krüger punches you if you're stuck (7 s with no input while answering; talking into the mic counts as input), say a filler word or stutter ("äh", "ähm", "umm", "ich ich"), answer wrong, or run out of time. Each punch adds a little cartoon blood at the screen edges.
+- **3 punches = K.O.:** a K.O. screen, then a short practice round on your mistakes, then fight again or go back to the quest.
 
 ## Scoring
 

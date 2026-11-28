@@ -102,6 +102,28 @@
   .boss-mode .bossbar{display:flex}
   .bossbar .shields span{display:inline-block;transition:.4s} .bossbar .shields span.broken{filter:grayscale(1);opacity:.25;transform:scale(.7) rotate(25deg)}
   .bossbar .mut span.lost{opacity:.25;filter:grayscale(1)}
+  .bossbar .mut span{display:inline-block;transition:.3s} .bossbar .mut span.hit{transform:scale(1.25)}
+  /* punches: fist flies at the camera, comic POW, red flash, strong shake */
+  .fist{position:fixed;left:var(--fx,50%);top:48%;font-size:170px;z-index:80;pointer-events:none;transform:translate(-50%,-50%) scale(.2);animation:punchfly .75s cubic-bezier(.5,0,.7,1) forwards;filter:drop-shadow(0 10px 20px #0008)}
+  @keyframes punchfly{0%{transform:translate(-50%,-50%) scale(.2) rotate(-20deg);opacity:0}35%{opacity:1}55%{transform:translate(-50%,-50%) scale(2.2) rotate(0)}100%{transform:translate(-50%,-50%) scale(3.4);opacity:0}}
+  .pow{position:fixed;left:50%;top:40%;z-index:81;pointer-events:none;font:900 clamp(60px,10vw,120px) Fraunces,serif;color:#ffe14d;-webkit-text-stroke:5px #c41616;paint-order:stroke;text-shadow:6px 6px 0 #000;transform:translate(-50%,-50%) rotate(-10deg) scale(.4);animation:pow .8s cubic-bezier(.3,1.8,.5,1) forwards}
+  @keyframes pow{40%{transform:translate(-50%,-50%) rotate(-10deg) scale(1.1)}80%{opacity:1}100%{transform:translate(-50%,-50%) rotate(-6deg) scale(1);opacity:0}}
+  .hitflash{position:fixed;inset:0;z-index:79;pointer-events:none;background:radial-gradient(circle,#fff6 0%,#d1000055 60%,#7a0000aa 100%);animation:hitflash .45s ease-out forwards}
+  @keyframes hitflash{from{opacity:1}to{opacity:0}}
+  .hit-shake .wrap{animation:hitshake .5s}
+  @keyframes hitshake{10%{transform:translate(-14px,6px) rotate(-.6deg)}30%{transform:translate(12px,-8px) rotate(.5deg)}50%{transform:translate(-9px,4px)}70%{transform:translate(6px,-3px)}90%{transform:translate(-2px,1px)}}
+  /* slightly bloody screen: cartoon splats at the edges, a bit more with every hit */
+  .blood{position:fixed;inset:0;pointer-events:none;z-index:45;opacity:0;transition:opacity .5s;
+    background:radial-gradient(circle at 7% 10%,#9b0d0dd9 0 3.5%,transparent 8%),radial-gradient(circle at 13% 4%,#b31212b3 0 1.4%,transparent 2.8%),radial-gradient(circle at 3% 22%,#a10f0fb3 0 1.2%,transparent 2.6%),
+      radial-gradient(circle at 93% 16%,#8a0b0bd9 0 4.5%,transparent 9.5%),radial-gradient(circle at 98% 30%,#a10f0fb3 0 1.5%,transparent 3%),
+      radial-gradient(circle at 88% 90%,#9b0d0dcc 0 5%,transparent 11%),radial-gradient(circle at 6% 92%,#a10f0fcc 0 3%,transparent 7%),radial-gradient(circle at 15% 84%,#b31212a6 0 1.2%,transparent 2.6%),
+      radial-gradient(ellipse at center,transparent 55%,#5e0000b3 100%)}
+  .blood[data-level="1"]{opacity:.35} .blood[data-level="2"]{opacity:.6} .blood[data-level="3"]{opacity:.85}
+  /* knocked out */
+  .ko{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;background:radial-gradient(circle,#5a0b0bee,#100202f8);animation:tcin .35s}
+  .ko-big{font:900 clamp(90px,18vw,220px)/1 Fraunces,serif;color:#ffe14d;-webkit-text-stroke:6px #c41616;paint-order:stroke;text-shadow:10px 10px 0 #000;animation:koslam .7s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes koslam{from{transform:scale(3) rotate(-12deg);opacity:0}to{transform:scale(1) rotate(-6deg);opacity:1}}
+  .ko h2{font:900 30px Fraunces,serif;margin:14px 0 6px} .ko p{color:#ffd0c4;font-weight:700;margin:0 0 20px}
   .timer{position:absolute;left:0;bottom:0;height:6px;background:linear-gradient(90deg,#f5c542,#e5534b);z-index:9;width:0;border-radius:0 3px 3px 0}
 
   /* ---------- task panel ---------- */

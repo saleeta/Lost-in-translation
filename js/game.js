@@ -100,7 +100,7 @@
         fb.innerHTML = esc(text) + (hint ? `<span class="hint">Tipp: <b>${esc(hint)}</b></span>` : '');
       };
 
-      async function onWrong(given, fbText, point){
+      async function onWrong(given, fbText, point, kind='wrong'){
         mistakes++;
         if(ctx.mode==='lesson'){ Scoring.wrong(run, step, point); hud(true); }
         showFeedback(false, fbText || 'Nicht ganz. Try again.', step.hint);
@@ -109,7 +109,7 @@
         const npc = (step.npc && step.npc[0]?.who) || 'krueger';
         if(ctx.mode==='lesson') await contract.showLine(npc, WRONG_LINES[wrongIx++ % WRONG_LINES.length]);
         // a boss fight may take over the panel; afterwards the step restarts cleanly
-        if(await ctx.onWrong?.(step, point || step.point)) finish('retry');
+        if(await ctx.onWrong?.(step, point || step.point, kind)) finish('retry');
       }
       async function onRight(sayText){
         let gain = 0;
@@ -200,11 +200,15 @@
         if(!Voice.canListen()){ mic.disabled = true; mic.title = 'Speech input not available here: type your answer'; }
         mic.onclick = async ()=>{
           if(rec){ mic.classList.remove('rec'); mic.textContent='…'; try{ input.value = await rec.stop(); } catch(e){ showFeedback(false, e.message); } rec = null; mic.textContent='🎤'; if(input.value) check.onclick(); return; }
-          try { rec = await Voice.listen(); mic.classList.add('rec'); mic.textContent='■'; fb.className='feedback show good'; fb.textContent='Ich höre zu… tap ■ when you\'re done.'; }
+          try { rec = await Voice.listen(()=>panel.dispatchEvent(new Event('input'))); mic.classList.add('rec'); mic.textContent='■'; fb.className='feedback show good'; fb.textContent='Ich höre zu… tap ■ when you\'re done.'; }
           catch(e){ showFeedback(false, e.message); rec = null; }
         };
         check.onclick = async ()=>{
           const said = input.value.trim(); if(!said) return;
+          if(ctx.mode==='boss'){
+            const h = Scoring.hesitation(said);
+            if(h){ check.disabled = true; await onWrong(said, h, null, 'filler'); if(!finished){ check.disabled = false; input.select(); } return; }
+          }
           const r = Scoring.checkFree(step, said);
           if(r.ok) return onRight(said.replace(/[.!?]*$/,'') + '.');
           check.disabled = true;
@@ -303,7 +307,7 @@
     // boss HUD + timer live inside the stage
     $('#stage').append(el('div','bossbar','<span>🥨 Boss</span><span class="shields" id="shields"></span><span class="mut" id="mut"></span>'), el('div','timer'));
     $('#stage').querySelector('.timer').id = 'timer';
-    $('#muteBtn').onclick = ()=>{ const m = $('#muteBtn').textContent==='🔊'; Voice.setMuted(m); $('#muteBtn').textContent = m ? '🔇' : '🔊'; };
+    $('#muteBtn').onclick = ()=>{ const m = $('#muteBtn').textContent==='🔊'; Voice.setMuted(m); $('#muteBtn').textContent = m ? '🔇' : '🔊'; };   // also mutes the fight music
     $('#restartBtn').onclick = restart;
     run = Scoring.newRun(L); hud(false);
     $('#panel').replaceChildren(el('p','waiting','Press „Los geht\'s!“ to start.'));

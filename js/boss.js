@@ -52,9 +52,12 @@
   function confetti(){ for(let i=0;i<3;i++) setTimeout(puff, i*250); }
 
   /* ---------- boss HUD ---------- */
-  function bar(shields, mut){
+  const KO_HITS = 3;          // 3 punches = knocked out
+  const STUCK_SECONDS = 7;    // no input for this long while answering = "stuck in ähm" = punch
+
+  function bar(shields, hits){
     $('#shields').innerHTML = [0,1,2].map(i=>`<span class="${i>=shields?'broken':''}">🥨</span>`).join('');
-    $('#mut').innerHTML = 'Mut ' + [0,1,2].map(i=>`<span class="${i>=mut?'lost':''}">💪</span>`).join('');
+    $('#mut').innerHTML = 'Treffer ' + [0,1,2].map(i=>`<span class="${i<hits?'hit':''}">${i<hits?'💥':'⚪'}</span>`).join('');
   }
   function timerStart(seconds, onEnd){
     const t = $('#timer'); t.getAnimations().forEach(a=>a.cancel());
@@ -71,19 +74,70 @@
     await wait(2000); b.remove();
   }
 
+  /* ---------- fight music: drop your track at assets/audio/boss-theme.mp3 ---------- */
+  const music = {
+    src: 'assets/audio/boss-theme.mp3', el: null,
+    start(){
+      if(window.Voice && Voice.isMuted && Voice.isMuted()) return;
+      try {
+        const a = this.el = new Audio(this.src); a.loop = true; a.volume = 0;
+        a.play().then(()=>this.fade(.55, 900)).catch(()=>{ this.el = null; });   // no file / autoplay blocked: fight goes on silently
+      } catch(e){ this.el = null; }
+    },
+    fade(to, ms){ const a = this.el; if(!a) return Promise.resolve(); const from = a.volume, t0 = performance.now();
+      return new Promise(res=>{ const step = now=>{ const k = Math.min(1,(now-t0)/ms); a.volume = from+(to-from)*k; k<1 ? requestAnimationFrame(step) : res(); }; requestAnimationFrame(step); }); },
+    async stop(){ const a = this.el; if(!a) return; await this.fade(0, 700); a.pause(); this.el = null; },
+    duck(on){ if(this.el) this.fade(on ? .18 : .55, 250); },   // quieter while someone speaks
+  };
+  window.addEventListener('sprachwelt-mute', e=>{ if(!music.el) return; if(e.detail) music.el.pause(); else music.el.play().catch(()=>{}); });
+
+  /* ---------- the punch ---------- */
+  function blood(level){
+    let b = $('#blood'); if(!b){ b = el('div','blood'); b.id = 'blood'; document.body.append(b); }
+    b.dataset.level = level;
+  }
+  async function punch(hits){
+    const stage = $('#stage');
+    const ch = stage.querySelector('.dir-char[data-id="krueger"]');
+    ch?.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(-50%,-46%) scale(1.18)',offset:.35},{transform:'translate(-50%,-50%)'}],{duration:520,easing:'cubic-bezier(.3,1.4,.5,1)'});
+    const fist = el('div','fist','👊'); fist.style.setProperty('--fx', (40+Math.random()*20)+'%');
+    document.body.append(fist);
+    await wait(260);
+    const pow = el('div','pow', ['POW!','BAM!','WUMMS!'][hits-1] || 'POW!'); document.body.append(pow);
+    const flash = el('div','hitflash'); document.body.append(flash);
+    document.body.classList.add('hit-shake'); setTimeout(()=>document.body.classList.remove('hit-shake'), 520);
+    blood(hits);
+    setTimeout(()=>{ fist.remove(); pow.remove(); flash.remove(); }, 900);
+    await wait(500);
+  }
+  async function koScreen(){
+    const k = el('div','ko', `<div><div class="ko-big">K.O.</div><h2>Du bist ausgeknockt!</h2>
+      <p>Drei Treffer. Frau Krüger ist die Meisterin der Endungen.</p><button class="primary" id="koBtn">Weiter</button></div>`);
+    document.body.append(k);
+    await new Promise(res=>{ k.querySelector('#koBtn').onclick = res; });
+    k.remove();
+  }
+
   /* ---------- the fight ---------- */
   async function run(o){
     const {lesson, contract, runStep} = o, B = lesson.boss, game = o.run;
     const sub = o.reason==='hearts' ? 'Out of hearts! Win this to get back in the game.' : `Three ${SKILL_LABEL[o.skill]||o.skill} mistakes. Frau Krüger has had enough.`;
+    music.start();
     await titleCard(B.title, sub);
     document.body.classList.add('boss-mode');
     o.setCurQuest?.(null); $('#curquest').innerHTML = `<small>Boss</small>${esc(B.title)}`;
-    let shields = 3, mut = 3; bar(shields, mut);
-    for(const n of B.intro){ if(n.enter) await contract.enter(n.who); await contract.showLine(n.who, n.text); }
+    let shields = 3, hits = 0; bar(shields, hits); blood(0);
+    const say = async (who, text)=>{ music.duck(true); await contract.showLine(who, text); music.duck(false); };
+    for(const n of B.intro){ if(n.enter) await contract.enter(n.who); await say(n.who, n.text); }
 
     const first = B.phaseForSkill[o.skill] || 'rush';
     const phases = [first, ...ORDER.filter(p=>p!==first)];
     let taunt = 0, jon = 0, defeated = false;
+    const PUNCH_LINES = {
+      stuck:['Ähm? Ähm?! Raus damit!', 'Hallo? Ich warte!', 'Schlaf nicht ein!'],
+      filler:['Kein „Ähm“ in meiner Bäckerei!', 'Ä-ä-äh? Nochmal, aber flüssig!', 'Stotter nicht, bestell!'],
+      slow:['Zu langsam! Die Brötchen werden kalt!'],
+    };
 
     for(const key of phases){
       const ph = B.phases[key];
@@ -97,32 +151,42 @@
         let r;
         do {
           const signal = {aborted:false, onabort:null, abort(){ if(!this.aborted){ this.aborted = true; this.onabort?.(); } }};
-          // the clock only runs while the learner can answer: not during her lines or the taunts
-          let timedOut = false, t = null;
-          const startClock = ()=>{ timerStop(t); t = timerStart(ph.seconds, ()=>{ timedOut = true; signal.abort(); }); };
-          r = await runStep(step, {mode:'boss', signal, onReady: startClock, onWrong: async ()=>{
-            timerStop(t);
-            mut--; bar(shields, mut);
-            $('#stage').classList.add('shake'); setTimeout(()=>$('#stage').classList.remove('shake'), 500);
-            await contract.showLine('krueger', B.taunts[taunt++ % B.taunts.length]);
+          // clocks only run while the learner can answer: not during her lines, taunts or punches
+          let timedOut = false, t = null, idle = null, busy = false;
+          const panel = $('#panel');
+          const stopClocks = ()=>{ timerStop(t); clearTimeout(idle); };
+          const armIdle = ()=>{ clearTimeout(idle); if(!busy && !signal.aborted) idle = setTimeout(onStuck, STUCK_SECONDS*1000); };
+          const startClocks = ()=>{ timerStop(t); t = timerStart(ph.seconds, ()=>{ timedOut = true; signal.abort(); }); armIdle(); };
+          const activity = ()=>armIdle();
+          panel.addEventListener('pointerdown', activity); panel.addEventListener('keydown', activity); panel.addEventListener('input', activity);
+          const takeHit = async (kind)=>{
+            busy = true; stopClocks();
+            hits++; bar(shields, hits);
+            await punch(hits);
+            if(kind==='wrong') await say('krueger', B.taunts[taunt++ % B.taunts.length]);
+            else await say('krueger', PUNCH_LINES[kind][Math.floor(Math.random()*PUNCH_LINES[kind].length)]);
             if(jon % 2 === 0) contract.showLine('jonas', B.jonas[(jon/2|0) % B.jonas.length]);
             jon++;
-            if(mut <= 0) signal.abort(); else startClock();
+            busy = false;
+            if(hits >= KO_HITS){ signal.abort(); return; }
+          };
+          async function onStuck(){ if(busy || signal.aborted) return; await takeHit('stuck'); if(!signal.aborted) startClocks(); }
+          r = await runStep(step, {mode:'boss', signal, onReady: startClocks, onWrong: async (st, point, kind)=>{
+            await takeHit(kind==='filler' ? 'filler' : 'wrong');
+            if(!signal.aborted) startClocks();
             return false;
           }});
-          timerStop(t);
-          if(r==='aborted' && timedOut && mut > 0){
-            mut--; bar(shields, mut);
-            await contract.showLine('krueger', 'Zu langsam! Die Brötchen werden kalt!');
-          }
-          if(mut <= 0){ defeated = true; break; }
+          stopClocks();
+          panel.removeEventListener('pointerdown', activity); panel.removeEventListener('keydown', activity); panel.removeEventListener('input', activity);
+          if(r==='aborted' && timedOut && hits < KO_HITS) await takeHit('slow');
+          if(hits >= KO_HITS){ defeated = true; break; }
         } while(r !== 'done');
         if(defeated) break;
       }
       if(key==='rush') stopRush();
       if(defeated){ receipt?.remove(); break; }
       if(receipt){ const s = receipt.querySelector('#rsum'); if(s) s.textContent = '13,50 €'; }
-      shields--; bar(shields, mut); Scoring.bossPhaseWon(game); o.hud(false, 15);
+      shields--; bar(shields, hits); Scoring.bossPhaseWon(game); o.hud(false, 15);
       contract.react('krueger', 'surprised');
       await wait(900); receipt?.remove();
     }
@@ -131,13 +195,18 @@
     if(!defeated){
       Scoring.bossResult(game, true); o.hud(true, 25);
       confetti();
-      await contract.showLine(B.victory.who, B.victory.text);
-      await contract.showLine('jonas', 'Wow. Ich bin beeindruckt. Und hungrig.');
+      await say(B.victory.who, B.victory.text);
+      await say('jonas', 'Wow. Ich bin beeindruckt. Und hungrig.');
       await contract.leave('jonas');
+      await music.stop();
+      blood(0);
       document.body.classList.remove('boss-mode');
       return true;
     }
     Scoring.bossResult(game, false); o.hud(true);
+    await music.stop();
+    await koScreen();
+    blood(0);
     await contract.showLine(B.defeat.who, B.defeat.text);
     await contract.leave('jonas');
     document.body.classList.remove('boss-mode');

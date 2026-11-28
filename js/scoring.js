@@ -105,6 +105,16 @@
     return {ok:false, fb: step.fallbackFb || `Not quite. Something like: „${step.model}“`, point: step.point};
   }
 
-  const api = {SKILLS, MAX_HEARTS, newRun, wrong, correct, bossCheck, bossPhaseWon, bossResult, mastery, stars, accuracy, norm, checkFree};
+  // hesitation in a spoken/typed answer: filler sounds or a stuttered repeat. Returns feedback text or null.
+  // ("um" alone is a real German word, so only drawn-out "umm"/"uhm" count.)
+  function hesitation(t){
+    const raw = (t||'').toLowerCase();
+    if(/(^|[\s,.])(ä+h+m*|äh+m*|ö+h+m*|e+h+m+|u+h+m+|u+m{2,}|h+m{2,}|ähm+)(?=$|[\s,.!?])/.test(raw)) return 'Kein „Ähm“! Say it in one go, without filler sounds.';
+    if(/\b(\p{L}{2,})[\s,.-]+\1\b/u.test(raw)) return 'Stotter nicht! You repeated a word. Say it once, smoothly.';
+    if(/\b(\p{L})-\1/u.test(raw)) return 'Stotter nicht! Start the word cleanly.';
+    return null;
+  }
+
+  const api = {SKILLS, MAX_HEARTS, hesitation, newRun, wrong, correct, bossCheck, bossPhaseWon, bossResult, mastery, stars, accuracy, norm, checkFree};
   if(typeof module !== 'undefined') module.exports = api; else root.Scoring = api;
 })(this);
