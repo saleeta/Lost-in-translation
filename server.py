@@ -72,6 +72,11 @@ def _space_requests():
 def complete_svg(svg):
     if not isinstance(svg, str) or len(svg) > 1_500_000:
         return False
+    # Generated SVG never needs a DTD. Entity declarations only exist inside a DOCTYPE, so refusing any DOCTYPE or
+    # ENTITY declaration before parsing prevents internal-entity expansion (billion laughs / quadratic blowup).
+    lowered = svg.lower()
+    if "<!doctype" in lowered or "<!entity" in lowered:
+        return False
     try:
         root = ET.fromstring(svg)
     except (ET.ParseError, ValueError):
