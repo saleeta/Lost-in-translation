@@ -8,13 +8,15 @@
    wrong      a known grammar mistake / a wrong choice    → confused + rule    −1 heart
    onPurpose  not the expected answer, but fits the scene (ordering from the menu, polite bakery talk, level German)
                                                           → neutral, re-ask   no penalty
-   deviation  off-menu items, off-topic talk, English     → upset              −1 heart, −5 XP
+   deviation  off-menu items, off-topic talk, small talk, English → upset    costs health (js/scoring.js), −5 XP
    Hesitation (many "ähm", long pauses, slow start) is flagged on every verdict and makes her impatient. */
 (function(){
   const norm = t => (window.Scoring ? Scoring.norm(t) : String(t||'').toLowerCase()).trim();
   const words = t => norm(t).split(/\s+/).filter(Boolean);
   const ENGLISH = new Set(('the a an i you want would like please hello hi yes no thanks thank coffee bread roll rolls cake one two three four ' +
                            'can have give me some and with is it this that do not dont what how much price okay ok sorry good morning bye').split(' '));
+  // chit-chat she has no time for (folded spelling: ä→ae, ö→oe, ü→ue, ß→ss)
+  const SMALLTALK = /\b(wie geht(s| es)|geht es ihnen|wie gehts|wetter|wie heissen sie|woher kommen sie|wie alt|haben sie kinder|ihre familie|wochenende|urlaub|hobby|hobbys|seit wann|wie war ihr|was machen sie (gern|heute|am)|sind sie verheiratet|wo wohnen sie|schoener tag|lange nicht gesehen)\b/;
   const POLITE = /\b(bitte|danke|haette gern|haetten gern|moechte|moechten|guten (morgen|tag|abend)|hallo|tschuess|auf wiedersehen|entschuldigung|ja gern)\b/;
   const ORDERING = /\b(?:haette gern|moechte|nehme|haben sie|gibt es|ich brauche|ich kaufe)\s+(?:ein|eine|einen|zwei|drei|vier|fuenf|sechs|\d+)?\s*([a-z]{3,})/;
   const FUNC = new Set('ich du sie er es wir ihr der die das den dem ein eine einen und oder aber bitte danke ja nein nicht kein keine noch auch gern gerne haette moechte habe haben ist sind'.split(' '));
@@ -57,6 +59,7 @@
   // Did the turn stay in the scene? (only used when it isn't the expected answer)
   function purpose(transcript, step){
     const ws = words(transcript); if(!ws.length) return {kind:'unclear'};
+    if(SMALLTALK.test(norm(transcript))) return {kind:'smallTalk'};
     const eng = ws.filter(w=>ENGLISH.has(w)).length / ws.length;
     if(eng >= .4 && !ws.some(w=>/ae|oe|ue|ss/.test(w))) return {kind:'english'};
     const vocab = window.Cast?.levelVocab ? Cast.levelVocab() : new Set();
@@ -118,6 +121,11 @@
       const l = cast ? cast.line('krueger','offMenu',{item:p.item}) : {text:LINES.offTopic, expr:'confused'};
       return {...base, verdict:'deviation', reason:'offMenu', item:p.item, heart:true, xpDelta:-5, expr:l.expr||'confused', line:l.text,
               fb:`„${p.item}“ isn't sold in a bakery. Stay in the scene: order from the menu.`};
+    }
+    if(p.kind==='smallTalk'){
+      const l = cast ? cast.line('krueger','smallTalk') : {text:'Ich habe keine Zeit. Was kaufen Sie?', expr:'annoyed'};
+      return {...base, verdict:'deviation', reason:'smallTalk', heart:true, xpDelta:-5, expr:l.expr||'annoyed', line:l.text,
+              fb:'She is busy and has no time for small talk. Order something.'};
     }
     if(p.kind==='english') return {...base, verdict:'deviation', reason:'english', heart:true, xpDelta:-5, expr:'confused', line:LINES.english,
       fb:'That was English. Answer in German.'};

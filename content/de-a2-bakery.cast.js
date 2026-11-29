@@ -2,7 +2,7 @@
    Rules:
    - Characters only speak authored lines from these banks. Nothing they say is generated.
    - Every line uses only the level's own German (checked by tools/check_language.js).
-   - A situation maps to one of the six fixed expressions, chosen by personality.
+   - A situation maps to one of the nine Rive emotions, chosen by personality.
    Use:  Cast.line('krueger','offMenu',{item:'Ei'})  →  {who, text, expr, mood} */
 window.CAST_DE_A2_BAKERY = (function(){
   const cast = {
@@ -11,7 +11,8 @@ window.CAST_DE_A2_BAKERY = (function(){
       personality: 'grumpy',          // strict, short-tempered about grammar, secretly warm
       summary: 'Strict old-school baker. Short sentences, little patience for mistakes, proud of her bread. Warms up when you try hard.',
       voice: {mood:'firm', rate:.9, pitch:.95},
-      expr: {greet:'neutral', correct:'happy', wrong:'confused', offMenu:'confused', offMenuSilly:'surprised', soldOut:'sorry', bossTaunt:'confused', thanks:'happy', available:'happy', umm:'confused', english:'confused'},
+      expr: {greet:'neutral', correct:'happy', wrong:'confused', offMenu:'annoyed', offMenuSilly:'surprised', soldOut:'sorry', bossTaunt:'angry', thanks:'happy', available:'happy', umm:'annoyed', english:'grumpy',
+             smallTalk:'annoyed', waiting:'annoyed', waitingAgain:'grumpy'},
       lines: {
         greet:        ['Guten Morgen. Was darf es sein?', 'Ja, bitte? Was möchten Sie?'],
         available:    ['Ja, das haben wir. Und sonst noch etwas?', 'Gerne. Noch etwas?', 'Natürlich. Das haben wir.'],
@@ -23,7 +24,11 @@ window.CAST_DE_A2_BAKERY = (function(){
         offMenuSilly: ['{item}?! Sind Sie sicher, dass Sie in einer Bäckerei sind?', '{item}? Nein! Das gibt es hier nicht. Hier gibt es Brötchen.'],
         soldOut:      ['Tut mir leid. Das ist leider schon ausverkauft.'],
         thanks:       ['Danke. Bis morgen.', 'Danke schön. Bis morgen.'],
-        bossTaunt:    ['Zu langsam! Mein Kaffee ist schon kalt!', 'Ist das alles? Wirklich?', 'Kein Ähm in der Bäckerei!', 'Fast! Aber nur fast.', 'Hm. Knusprig ist das noch nicht.'],
+        bossTaunt:    ['Zu langsam! Mein Kaffee ist schon kalt!', 'Ist das alles? Wirklich?', 'Kein Ähm in der Bäckerei!', 'Fast! Aber nur fast.'],
+        // she is busy: chit-chat and waiting make her impatient (and cost health)
+        smallTalk:    ['Ich habe keine Zeit. Was kaufen Sie?', 'Schön. Und jetzt? Brötchen oder nicht?', 'Das ist eine Bäckerei. Was möchten Sie?'],
+        waiting:      ['Hallo? Ich warte.', 'Und? Was möchten Sie?', 'Schnell, bitte. Ich habe keine Zeit.'],
+        waitingAgain: ['Hallo?! Ich habe keine Zeit!', 'Schnell, bitte! Was möchten Sie?', 'Ich warte. Und warte. Und warte.'],
       },
     },
     jonas: {
@@ -44,6 +49,9 @@ window.CAST_DE_A2_BAKERY = (function(){
         soldOut:      ['Schade! Dann nehme ich Kuchen. Morgen mache ich Sport.'],
         thanks:       ['Danke! Bis morgen!'],
         bossTaunt:    ['Du schaffst das! Vielleicht.', 'Ich hätte einfach Kuchen genommen.'],
+        smallTalk:    ['Psst! Frau Krüger hat keine Zeit.'],
+        waiting:      ['Psst! Frau Krüger hat keine Zeit.'],
+        waitingAgain: ['Schnell! Sie ist sauer.'],
       },
     },
   };
@@ -65,7 +73,7 @@ window.CAST_DE_A2_BAKERY = (function(){
       'Short sentences. Stay in character.',
     ],
   };
-  const EXPRESSION_SET = ['neutral','happy','confused','surprised','sorry','thinking'];
+  const EXPRESSION_SET = ['neutral','happy','confused','surprised','sorry','thinking','annoyed','grumpy','angry'];
   const onMenu = item => world.menu.some(m => m.toLowerCase() === String(item||'').toLowerCase().trim());
   const isPlausible = item => { const k = String(item||'').toLowerCase().trim();
     return world.plausible.some(p => { const q = p.toLowerCase(); return q === k || k === q + 's' || k === q + 'n' || (q.length > 4 && k.startsWith(q)); }); };
@@ -81,7 +89,7 @@ window.CAST_DE_A2_BAKERY = (function(){
       const steps = [...L.quests.flatMap(q=>q.steps), ...Object.values(L.boss.phases).flatMap(p=>p.steps)];
       steps.forEach(s=>{ (s.npc||[]).forEach(n=>add(n.text)); (s.choices||[]).forEach(c=>add(c.t)); [s.note?.text, s.sentence, s.answer, s.model, typeof s.say==='string'?s.say:''].forEach(add); });
       [...L.intro, ...L.outro, ...L.boss.intro, L.boss.victory, L.boss.defeat].forEach(n=>add(n.text));
-      [...L.boss.taunts, ...L.boss.jonas].forEach(add);
+      [...L.boss.taunts.flat().map(taunt=>taunt.text), ...L.boss.jonas].forEach(add);
     }
     Object.values(cast).forEach(c=>Object.values(c.lines).flat().forEach(t=>add(t.replace(/\{item\}/g,''))));
     world.menu.forEach(add);
@@ -115,12 +123,16 @@ window.CAST_DE_A2_BAKERY = (function(){
   // Words that make an off-menu request "silly" (animals, objects, people) → bigger reaction
   const SILLY = /^(katze|hund|maus|auto|fahrrad|handy|computer|baby|pferd|kuh|elefant|lehrer|polizei|tisch|stuhl)/i;
 
-  let turn = 0;
+  // random line from the bank, never the same one twice in a row for that situation
+  const lastPick = {};
   function line(who, situation, vars={}){
     const c = cast[who]; if(!c) throw new Error('unknown character '+who);
     if(situation==='offMenu' && vars.item && SILLY.test(vars.item)) situation = 'offMenuSilly';
-    const bank = c.lines[situation] || c.lines.wrong;
-    const text = bank[(turn++) % bank.length].replace(/\{item\}/g, vars.item || '');
+    const bank = c.lines[situation] || c.lines.wrong, key = who + '|' + situation;
+    let i = Math.floor(Math.random() * bank.length);
+    if(bank.length > 1 && i === lastPick[key]) i = (i + 1 + Math.floor(Math.random() * (bank.length - 1))) % bank.length;
+    lastPick[key] = i;
+    const text = bank[i].replace(/\{item\}/g, vars.item || '');
     return {who, text, expr: c.expr[situation] || 'neutral', mood: c.voice.mood, situation};
   }
   return {cast, world, line, SILLY, onMenu, isPlausible, promptFor, validate, levelVocab, EXPRESSION_SET};

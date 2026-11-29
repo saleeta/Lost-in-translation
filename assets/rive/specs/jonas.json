@@ -4,42 +4,204 @@
   "width": 1024,
   "height": 688
  },
+ "groups": [
+  {
+   "id": "talkNod",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "id": "rig",
+   "x": 512,
+   "y": 688,
+   "parent": "talkNod"
+  },
+  {
+   "id": "fxVein",
+   "x": 100,
+   "y": -596,
+   "parent": "rig",
+   "opacity": 0
+  },
+  {
+   "id": "fxSteamR",
+   "x": 116,
+   "y": -568,
+   "parent": "rig",
+   "opacity": 0
+  },
+  {
+   "id": "fxSteamL",
+   "x": -110,
+   "y": -568,
+   "parent": "rig",
+   "opacity": 0,
+   "scaleX": -1
+  },
+  {
+   "id": "fxCloud",
+   "x": 148,
+   "y": -636,
+   "parent": "rig",
+   "opacity": 0
+  },
+  {
+   "id": "fxQuestion",
+   "x": 128,
+   "y": -608,
+   "parent": "rig",
+   "opacity": 0
+  },
+  {
+   "id": "fxBang",
+   "x": 124,
+   "y": -614,
+   "parent": "rig",
+   "opacity": 0
+  },
+  {
+   "id": "fxSweat",
+   "x": 96,
+   "y": -538,
+   "parent": "rig",
+   "opacity": 0
+  },
+  {
+   "id": "fxHmph",
+   "x": -42,
+   "y": -463,
+   "parent": "rig",
+   "opacity": 0,
+   "scaleX": -1
+  }
+ ],
+ "shapes": [],
  "imports": [
   {
    "spec": "assets/rive/frag/j_neutral.json",
-   "x": 0,
-   "y": 0,
-   "scale": 1
+   "id": "j_neutral",
+   "parent": "rig",
+   "x": -512,
+   "y": -688,
+   "scale": 1,
+   "z": 0
   },
   {
    "spec": "assets/rive/frag/j_happy.json",
-   "x": 211.9,
-   "y": 22.9,
-   "scale": 0.5898
+   "id": "j_happy",
+   "parent": "rig",
+   "x": -300.1,
+   "y": -665.1,
+   "scale": 0.5898,
+   "z": 1
   },
   {
    "spec": "assets/rive/frag/j_surprised.json",
-   "x": 210,
-   "y": 23.5,
-   "scale": 0.5928
+   "id": "j_surprised",
+   "parent": "rig",
+   "x": -302,
+   "y": -664.5,
+   "scale": 0.5928,
+   "z": 2
   },
   {
    "spec": "assets/rive/frag/j_thinking.json",
-   "x": 8.4,
-   "y": 34.4,
-   "scale": 1.0353
+   "id": "j_thinking",
+   "parent": "rig",
+   "x": -503.6,
+   "y": -653.6,
+   "scale": 1.0353,
+   "z": 3
   },
   {
    "spec": "assets/rive/frag/j_confused.json",
-   "x": -3.5,
-   "y": -2,
-   "scale": 1.0087
+   "id": "j_confused",
+   "parent": "rig",
+   "x": -515.5,
+   "y": -690,
+   "scale": 1.0087,
+   "z": 4
   },
   {
    "spec": "assets/rive/frag/j_sorry.json",
-   "x": -3.3,
-   "y": -1.7,
-   "scale": 1.0086
+   "id": "j_sorry",
+   "parent": "rig",
+   "x": -515.3,
+   "y": -689.7,
+   "scale": 1.0086,
+   "z": 5
+  },
+  {
+   "spec": "assets/rive/fx/anger-symbol.json",
+   "id": "fxVein_art",
+   "parent": "fxVein",
+   "x": -27.891384512236016,
+   "y": -27.891384512235998,
+   "scale": 0.43580288300368747,
+   "z": 6
+  },
+  {
+   "spec": "assets/rive/fx/dashing-away.json",
+   "id": "fxSteamR_art",
+   "parent": "fxSteamR",
+   "x": -31.47889083187609,
+   "y": -31.87359480389708,
+   "scale": 0.49962528103922055,
+   "z": 7
+  },
+  {
+   "spec": "assets/rive/fx/dashing-away.json",
+   "id": "fxSteamL_art",
+   "parent": "fxSteamL",
+   "x": -31.47889083187609,
+   "y": -31.87359480389708,
+   "scale": 0.49962528103922055,
+   "z": 8
+  },
+  {
+   "spec": "assets/rive/fx/cloud-with-lightning-and-rain.json",
+   "id": "fxCloud_art",
+   "parent": "fxCloud",
+   "x": -48.40767246400931,
+   "y": -47.231838229175324,
+   "scale": 0.7489390030789714,
+   "z": 9
+  },
+  {
+   "spec": "assets/rive/fx/red-question-mark.json",
+   "id": "fxQuestion_art",
+   "parent": "fxQuestion",
+   "x": -32.025000000000006,
+   "y": -32,
+   "scale": 0.5,
+   "z": 10
+  },
+  {
+   "spec": "assets/rive/fx/red-exclamation-mark.json",
+   "id": "fxBang_art",
+   "parent": "fxBang",
+   "x": -34.13333333333333,
+   "y": -34.13333333333333,
+   "scale": 0.5333333333333333,
+   "z": 11
+  },
+  {
+   "spec": "assets/rive/fx/sweat-droplets.json",
+   "id": "fxSweat_art",
+   "parent": "fxSweat",
+   "x": -17.759333155981203,
+   "y": -18.6787266116875,
+   "scale": 0.2837634122550324,
+   "z": 12
+  },
+  {
+   "spec": "assets/rive/fx/dashing-away.json",
+   "id": "fxHmph_art",
+   "parent": "fxHmph",
+   "x": -17.83803813806312,
+   "y": -18.06170372220835,
+   "scale": 0.2831209925888917,
+   "z": 13
   }
  ],
  "animations": [
@@ -50,22 +212,88 @@
    "loop": "loop",
    "tracks": [
     {
-     "target": "j_neutral",
+     "target": "rig",
      "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 688
+      },
+      {
+       "frame": 60,
+       "value": 693,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": 688,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": 683,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 688,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "rotation",
      "keyframes": [
       {
        "frame": 0,
        "value": 0
       },
       {
-       "frame": 120,
-       "value": 5,
-       "easing": "ease-in-out"
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
       },
       {
        "frame": 240,
-       "value": 0,
-       "easing": "ease-in-out"
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
       }
      ]
     },
@@ -141,6 +369,118 @@
     },
     {
      "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
      "property": "opacity",
      "keyframes": [
       {
@@ -162,22 +502,128 @@
    "loop": "loop",
    "tracks": [
     {
-     "target": "j_happy",
+     "target": "rig",
      "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 688
+      },
+      {
+       "frame": 12,
+       "value": 676,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 24,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 36,
+       "value": 682,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 48,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 240,
+       "value": 688
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "rotation",
      "keyframes": [
       {
        "frame": 0,
        "value": 0
       },
       {
+       "frame": 30,
+       "value": 1.5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 60,
+       "value": 0,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 90,
+       "value": -1.5,
+       "easing": "ease-in-out"
+      },
+      {
        "frame": 120,
-       "value": 5,
+       "value": 0,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 150,
+       "value": 1.5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": 0,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 210,
+       "value": -1.5,
        "easing": "ease-in-out"
       },
       {
        "frame": 240,
        "value": 0,
        "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
       }
      ]
     },
@@ -264,37 +710,9 @@
        "value": 0
       }
      ]
-    }
-   ]
-  },
-  {
-   "name": "surprised",
-   "fps": 60,
-   "duration": 240,
-   "loop": "loop",
-   "tracks": [
-    {
-     "target": "j_surprised",
-     "property": "y",
-     "keyframes": [
-      {
-       "frame": 0,
-       "value": 0
-      },
-      {
-       "frame": 120,
-       "value": 5,
-       "easing": "ease-in-out"
-      },
-      {
-       "frame": 240,
-       "value": 0,
-       "easing": "ease-in-out"
-      }
-     ]
     },
     {
-     "target": "j_neutral",
+     "target": "fxVein",
      "property": "opacity",
      "keyframes": [
       {
@@ -308,7 +726,7 @@
      ]
     },
     {
-     "target": "j_happy",
+     "target": "fxSteamR",
      "property": "opacity",
      "keyframes": [
       {
@@ -322,21 +740,7 @@
      ]
     },
     {
-     "target": "j_surprised",
-     "property": "opacity",
-     "keyframes": [
-      {
-       "frame": 0,
-       "value": 1
-      },
-      {
-       "frame": 240,
-       "value": 1
-      }
-     ]
-    },
-    {
-     "target": "j_thinking",
+     "target": "fxSteamL",
      "property": "opacity",
      "keyframes": [
       {
@@ -350,7 +754,7 @@
      ]
     },
     {
-     "target": "j_confused",
+     "target": "fxCloud",
      "property": "opacity",
      "keyframes": [
       {
@@ -364,49 +768,7 @@
      ]
     },
     {
-     "target": "j_sorry",
-     "property": "opacity",
-     "keyframes": [
-      {
-       "frame": 0,
-       "value": 0
-      },
-      {
-       "frame": 240,
-       "value": 0
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "name": "thinking",
-   "fps": 60,
-   "duration": 240,
-   "loop": "loop",
-   "tracks": [
-    {
-     "target": "j_thinking",
-     "property": "y",
-     "keyframes": [
-      {
-       "frame": 0,
-       "value": 0
-      },
-      {
-       "frame": 120,
-       "value": 5,
-       "easing": "ease-in-out"
-      },
-      {
-       "frame": 240,
-       "value": 0,
-       "easing": "ease-in-out"
-      }
-     ]
-    },
-    {
-     "target": "j_neutral",
+     "target": "fxQuestion",
      "property": "opacity",
      "keyframes": [
       {
@@ -420,7 +782,7 @@
      ]
     },
     {
-     "target": "j_happy",
+     "target": "fxBang",
      "property": "opacity",
      "keyframes": [
       {
@@ -434,7 +796,7 @@
      ]
     },
     {
-     "target": "j_surprised",
+     "target": "fxSweat",
      "property": "opacity",
      "keyframes": [
       {
@@ -448,35 +810,7 @@
      ]
     },
     {
-     "target": "j_thinking",
-     "property": "opacity",
-     "keyframes": [
-      {
-       "frame": 0,
-       "value": 1
-      },
-      {
-       "frame": 240,
-       "value": 1
-      }
-     ]
-    },
-    {
-     "target": "j_confused",
-     "property": "opacity",
-     "keyframes": [
-      {
-       "frame": 0,
-       "value": 0
-      },
-      {
-       "frame": 240,
-       "value": 0
-      }
-     ]
-    },
-    {
-     "target": "j_sorry",
+     "target": "fxHmph",
      "property": "opacity",
      "keyframes": [
       {
@@ -498,22 +832,77 @@
    "loop": "loop",
    "tracks": [
     {
-     "target": "j_confused",
-     "property": "y",
+     "target": "rig",
+     "property": "rotation",
      "keyframes": [
       {
        "frame": 0,
        "value": 0
       },
       {
-       "frame": 120,
-       "value": 5,
-       "easing": "ease-in-out"
+       "frame": 24,
+       "value": 2.5,
+       "easing": "ease-out"
       },
       {
        "frame": 240,
-       "value": 0,
-       "easing": "ease-in-out"
+       "value": 2.5
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 688
+      },
+      {
+       "frame": 240,
+       "value": 688
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
       }
      ]
     },
@@ -589,6 +978,502 @@
     },
     {
      "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "rotation",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 30,
+       "value": 10,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 60,
+       "value": 0,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 90,
+       "value": -10,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": 0,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 150,
+       "value": 10,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": 0,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 210,
+       "value": -10,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "surprised",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "rig",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 688
+      },
+      {
+       "frame": 8,
+       "value": 672,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 20,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 240,
+       "value": 688
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "rotation",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 6,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0.2
+      },
+      {
+       "frame": 10,
+       "value": 1.25,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 18,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0.2
+      },
+      {
+       "frame": 10,
+       "value": 1.25,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 18,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
      "property": "opacity",
      "keyframes": [
       {
@@ -610,22 +1495,93 @@
    "loop": "loop",
    "tracks": [
     {
-     "target": "j_sorry",
+     "target": "rig",
      "property": "y",
      "keyframes": [
       {
        "frame": 0,
-       "value": 0
+       "value": 688
       },
       {
-       "frame": 120,
-       "value": 5,
+       "frame": 30,
+       "value": 694,
        "easing": "ease-in-out"
       },
       {
        "frame": 240,
-       "value": 0,
+       "value": 694
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "rotation",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": -1
+      },
+      {
+       "frame": 60,
+       "value": -0.5,
        "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": -1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": -1.5,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": -1,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
       }
      ]
     },
@@ -712,6 +1668,2287 @@
        "value": 1
       }
      ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": -543
+      },
+      {
+       "frame": 240,
+       "value": -523,
+       "easing": "ease-in"
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "thinking",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "rig",
+     "property": "rotation",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 60,
+       "value": 1.2,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": 0,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": -1.2,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 688
+      },
+      {
+       "frame": 240,
+       "value": 688
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "annoyed",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "rig",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 688
+      },
+      {
+       "frame": 24,
+       "value": 685.5,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 30,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 54,
+       "value": 685.5,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 60,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 84,
+       "value": 685.5,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 90,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 114,
+       "value": 685.5,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 120,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 144,
+       "value": 685.5,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 150,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 174,
+       "value": 685.5,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 180,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 204,
+       "value": 685.5,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 210,
+       "value": 688,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 240,
+       "value": 688
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "rotation",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 20,
+       "value": -2,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 240,
+       "value": -2
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 70,
+       "value": 0
+      },
+      {
+       "frame": 78,
+       "value": 1
+      },
+      {
+       "frame": 110,
+       "value": 0
+      },
+      {
+       "frame": 190,
+       "value": 0
+      },
+      {
+       "frame": 198,
+       "value": 1
+      },
+      {
+       "frame": 230,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "grumpy",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "rig",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 694
+      },
+      {
+       "frame": 60,
+       "value": 696,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": 694,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": 692,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 694,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0.985
+      },
+      {
+       "frame": 120,
+       "value": 0.97,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 0.985,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 240,
+       "value": 512
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "rotation",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": -636
+      },
+      {
+       "frame": 30,
+       "value": -632,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 60,
+       "value": -636,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 90,
+       "value": -640,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": -636,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 150,
+       "value": -632,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": -636,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 210,
+       "value": -640,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": -636,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "angry",
+   "fps": 60,
+   "duration": 240,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "rig",
+     "property": "x",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 512
+      },
+      {
+       "frame": 4,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 8,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 12,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 16,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 20,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 24,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 28,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 32,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 36,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 40,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 44,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 48,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 52,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 56,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 60,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 64,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 68,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 72,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 76,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 80,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 84,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 88,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 92,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 96,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 100,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 104,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 108,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 112,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 116,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 120,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 124,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 128,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 132,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 136,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 140,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 144,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 148,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 152,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 156,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 160,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 164,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 168,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 172,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 176,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 180,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 184,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 188,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 192,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 196,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 200,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 204,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 208,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 212,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 216,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 220,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 224,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 228,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 232,
+       "value": 509,
+       "easing": "linear"
+      },
+      {
+       "frame": 236,
+       "value": 515,
+       "easing": "linear"
+      },
+      {
+       "frame": 240,
+       "value": 512,
+       "easing": "linear"
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1.02
+      },
+      {
+       "frame": 240,
+       "value": 1.02
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1.02
+      },
+      {
+       "frame": 240,
+       "value": 1.02
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 688
+      },
+      {
+       "frame": 240,
+       "value": 688
+      }
+     ]
+    },
+    {
+     "target": "rig",
+     "property": "rotation",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_neutral",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_happy",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_surprised",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_thinking",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "j_confused",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "j_sorry",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 240,
+       "value": 1
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "scaleX",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 8,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 15,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 23,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 30,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 38,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 45,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 53,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 60,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 68,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 75,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 83,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 90,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 98,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 105,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 113,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 128,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 135,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 143,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 150,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 158,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 165,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 173,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 188,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 195,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 203,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 210,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 218,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 225,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 233,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 1,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "fxVein",
+     "property": "scaleY",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 1
+      },
+      {
+       "frame": 8,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 15,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 23,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 30,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 38,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 45,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 53,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 60,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 68,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 75,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 83,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 90,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 98,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 105,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 113,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 120,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 128,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 135,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 143,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 150,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 158,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 165,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 173,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 180,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 188,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 195,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 203,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 210,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 218,
+       "value": 1.18,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 225,
+       "value": 1,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 233,
+       "value": 0.8200000000000001,
+       "easing": "ease-in-out"
+      },
+      {
+       "frame": 240,
+       "value": 1,
+       "easing": "ease-in-out"
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 1,
+       "value": 0
+      },
+      {
+       "frame": 12,
+       "value": 1
+      },
+      {
+       "frame": 48,
+       "value": 0
+      },
+      {
+       "frame": 61,
+       "value": 0
+      },
+      {
+       "frame": 72,
+       "value": 1
+      },
+      {
+       "frame": 108,
+       "value": 0
+      },
+      {
+       "frame": 121,
+       "value": 0
+      },
+      {
+       "frame": 132,
+       "value": 1
+      },
+      {
+       "frame": 168,
+       "value": 0
+      },
+      {
+       "frame": 181,
+       "value": 0
+      },
+      {
+       "frame": 192,
+       "value": 1
+      },
+      {
+       "frame": 228,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamR",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": -568
+      },
+      {
+       "frame": 1,
+       "value": -568
+      },
+      {
+       "frame": 48,
+       "value": -608,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 61,
+       "value": -568
+      },
+      {
+       "frame": 108,
+       "value": -608,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 121,
+       "value": -568
+      },
+      {
+       "frame": 168,
+       "value": -608,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 181,
+       "value": -568
+      },
+      {
+       "frame": 228,
+       "value": -608,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 240,
+       "value": -568
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 31,
+       "value": 0
+      },
+      {
+       "frame": 42,
+       "value": 1
+      },
+      {
+       "frame": 78,
+       "value": 0
+      },
+      {
+       "frame": 91,
+       "value": 0
+      },
+      {
+       "frame": 102,
+       "value": 1
+      },
+      {
+       "frame": 138,
+       "value": 0
+      },
+      {
+       "frame": 151,
+       "value": 0
+      },
+      {
+       "frame": 162,
+       "value": 1
+      },
+      {
+       "frame": 198,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSteamL",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": -568
+      },
+      {
+       "frame": 31,
+       "value": -568
+      },
+      {
+       "frame": 78,
+       "value": -608,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 91,
+       "value": -568
+      },
+      {
+       "frame": 138,
+       "value": -608,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 151,
+       "value": -568
+      },
+      {
+       "frame": 198,
+       "value": -608,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 240,
+       "value": -568
+      }
+     ]
+    },
+    {
+     "target": "fxCloud",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxQuestion",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxBang",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxSweat",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    },
+    {
+     "target": "fxHmph",
+     "property": "opacity",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 240,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talkOff",
+   "fps": 60,
+   "duration": 30,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "talkNod",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 30,
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talkOn",
+   "fps": 60,
+   "duration": 30,
+   "loop": "loop",
+   "tracks": [
+    {
+     "target": "talkNod",
+     "property": "y",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": 0
+      },
+      {
+       "frame": 8,
+       "value": -3,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 16,
+       "value": 0,
+       "easing": "ease-in"
+      },
+      {
+       "frame": 23,
+       "value": -2,
+       "easing": "ease-out"
+      },
+      {
+       "frame": 30,
+       "value": 0,
+       "easing": "ease-in"
+      }
+     ]
     }
    ]
   }
@@ -728,7 +3965,15 @@
     "type": "trigger"
    },
    {
+    "name": "setConfused",
+    "type": "trigger"
+   },
+   {
     "name": "setSurprised",
+    "type": "trigger"
+   },
+   {
+    "name": "setSorry",
     "type": "trigger"
    },
    {
@@ -736,254 +3981,178 @@
     "type": "trigger"
    },
    {
-    "name": "setConfused",
+    "name": "setAnnoyed",
     "type": "trigger"
    },
    {
-    "name": "setSorry",
+    "name": "setGrumpy",
     "type": "trigger"
+   },
+   {
+    "name": "setAngry",
+    "type": "trigger"
+   },
+   {
+    "name": "talking",
+    "type": "bool"
    }
   ],
-  "states": [
+  "layers": [
    {
-    "name": "neutral",
-    "animation": "neutral"
+    "name": "Emotion",
+    "states": [
+     {
+      "name": "neutral",
+      "animation": "neutral"
+     },
+     {
+      "name": "happy",
+      "animation": "happy"
+     },
+     {
+      "name": "confused",
+      "animation": "confused"
+     },
+     {
+      "name": "surprised",
+      "animation": "surprised"
+     },
+     {
+      "name": "sorry",
+      "animation": "sorry"
+     },
+     {
+      "name": "thinking",
+      "animation": "thinking"
+     },
+     {
+      "name": "annoyed",
+      "animation": "annoyed"
+     },
+     {
+      "name": "grumpy",
+      "animation": "grumpy"
+     },
+     {
+      "name": "angry",
+      "animation": "angry"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "entry",
+      "to": "neutral"
+     },
+     {
+      "from": "any",
+      "to": "neutral",
+      "durationMs": 180,
+      "condition": {
+       "input": "setNeutral"
+      }
+     },
+     {
+      "from": "any",
+      "to": "happy",
+      "durationMs": 180,
+      "condition": {
+       "input": "setHappy"
+      }
+     },
+     {
+      "from": "any",
+      "to": "confused",
+      "durationMs": 180,
+      "condition": {
+       "input": "setConfused"
+      }
+     },
+     {
+      "from": "any",
+      "to": "surprised",
+      "durationMs": 180,
+      "condition": {
+       "input": "setSurprised"
+      }
+     },
+     {
+      "from": "any",
+      "to": "sorry",
+      "durationMs": 180,
+      "condition": {
+       "input": "setSorry"
+      }
+     },
+     {
+      "from": "any",
+      "to": "thinking",
+      "durationMs": 180,
+      "condition": {
+       "input": "setThinking"
+      }
+     },
+     {
+      "from": "any",
+      "to": "annoyed",
+      "durationMs": 180,
+      "condition": {
+       "input": "setAnnoyed"
+      }
+     },
+     {
+      "from": "any",
+      "to": "grumpy",
+      "durationMs": 180,
+      "condition": {
+       "input": "setGrumpy"
+      }
+     },
+     {
+      "from": "any",
+      "to": "angry",
+      "durationMs": 180,
+      "condition": {
+       "input": "setAngry"
+      }
+     }
+    ]
    },
    {
-    "name": "happy",
-    "animation": "happy"
-   },
-   {
-    "name": "surprised",
-    "animation": "surprised"
-   },
-   {
-    "name": "thinking",
-    "animation": "thinking"
-   },
-   {
-    "name": "confused",
-    "animation": "confused"
-   },
-   {
-    "name": "sorry",
-    "animation": "sorry"
-   }
-  ],
-  "transitions": [
-   {
-    "from": "entry",
-    "to": "neutral"
-   },
-   {
-    "from": "neutral",
-    "to": "happy",
-    "condition": {
-     "input": "setHappy"
-    }
-   },
-   {
-    "from": "neutral",
-    "to": "surprised",
-    "condition": {
-     "input": "setSurprised"
-    }
-   },
-   {
-    "from": "neutral",
-    "to": "thinking",
-    "condition": {
-     "input": "setThinking"
-    }
-   },
-   {
-    "from": "neutral",
-    "to": "confused",
-    "condition": {
-     "input": "setConfused"
-    }
-   },
-   {
-    "from": "neutral",
-    "to": "sorry",
-    "condition": {
-     "input": "setSorry"
-    }
-   },
-   {
-    "from": "happy",
-    "to": "neutral",
-    "condition": {
-     "input": "setNeutral"
-    }
-   },
-   {
-    "from": "happy",
-    "to": "surprised",
-    "condition": {
-     "input": "setSurprised"
-    }
-   },
-   {
-    "from": "happy",
-    "to": "thinking",
-    "condition": {
-     "input": "setThinking"
-    }
-   },
-   {
-    "from": "happy",
-    "to": "confused",
-    "condition": {
-     "input": "setConfused"
-    }
-   },
-   {
-    "from": "happy",
-    "to": "sorry",
-    "condition": {
-     "input": "setSorry"
-    }
-   },
-   {
-    "from": "surprised",
-    "to": "neutral",
-    "condition": {
-     "input": "setNeutral"
-    }
-   },
-   {
-    "from": "surprised",
-    "to": "happy",
-    "condition": {
-     "input": "setHappy"
-    }
-   },
-   {
-    "from": "surprised",
-    "to": "thinking",
-    "condition": {
-     "input": "setThinking"
-    }
-   },
-   {
-    "from": "surprised",
-    "to": "confused",
-    "condition": {
-     "input": "setConfused"
-    }
-   },
-   {
-    "from": "surprised",
-    "to": "sorry",
-    "condition": {
-     "input": "setSorry"
-    }
-   },
-   {
-    "from": "thinking",
-    "to": "neutral",
-    "condition": {
-     "input": "setNeutral"
-    }
-   },
-   {
-    "from": "thinking",
-    "to": "happy",
-    "condition": {
-     "input": "setHappy"
-    }
-   },
-   {
-    "from": "thinking",
-    "to": "surprised",
-    "condition": {
-     "input": "setSurprised"
-    }
-   },
-   {
-    "from": "thinking",
-    "to": "confused",
-    "condition": {
-     "input": "setConfused"
-    }
-   },
-   {
-    "from": "thinking",
-    "to": "sorry",
-    "condition": {
-     "input": "setSorry"
-    }
-   },
-   {
-    "from": "confused",
-    "to": "neutral",
-    "condition": {
-     "input": "setNeutral"
-    }
-   },
-   {
-    "from": "confused",
-    "to": "happy",
-    "condition": {
-     "input": "setHappy"
-    }
-   },
-   {
-    "from": "confused",
-    "to": "surprised",
-    "condition": {
-     "input": "setSurprised"
-    }
-   },
-   {
-    "from": "confused",
-    "to": "thinking",
-    "condition": {
-     "input": "setThinking"
-    }
-   },
-   {
-    "from": "confused",
-    "to": "sorry",
-    "condition": {
-     "input": "setSorry"
-    }
-   },
-   {
-    "from": "sorry",
-    "to": "neutral",
-    "condition": {
-     "input": "setNeutral"
-    }
-   },
-   {
-    "from": "sorry",
-    "to": "happy",
-    "condition": {
-     "input": "setHappy"
-    }
-   },
-   {
-    "from": "sorry",
-    "to": "surprised",
-    "condition": {
-     "input": "setSurprised"
-    }
-   },
-   {
-    "from": "sorry",
-    "to": "thinking",
-    "condition": {
-     "input": "setThinking"
-    }
-   },
-   {
-    "from": "sorry",
-    "to": "confused",
-    "condition": {
-     "input": "setConfused"
-    }
+    "name": "Talk",
+    "states": [
+     {
+      "name": "quiet",
+      "animation": "talkOff"
+     },
+     {
+      "name": "talk",
+      "animation": "talkOn"
+     }
+    ],
+    "transitions": [
+     {
+      "from": "entry",
+      "to": "quiet"
+     },
+     {
+      "from": "quiet",
+      "to": "talk",
+      "durationMs": 60,
+      "condition": {
+       "input": "talking",
+       "value": true
+      }
+     },
+     {
+      "from": "talk",
+      "to": "quiet",
+      "durationMs": 90,
+      "condition": {
+       "input": "talking",
+       "value": false
+      }
+     }
+    ]
    }
   ]
  }

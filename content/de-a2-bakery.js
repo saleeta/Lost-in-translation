@@ -9,13 +9,14 @@ window.LESSON_DE_A2_BAKERY = (function(){
     foreground: /counter|door panel|door frame|base panel/i,
     standingLayout: true,
     counter: {x:34, y:60, w:32, h:26},
-    surfaces: [{id:'counter', y:64, x1:35, x2:65}],
+    surfaces: [{id:'counter', y:60.8, x1:35, x2:65}],   // fallback; measured from the drawing's "counter top" below
+    surfaceLabel: /counter top/i,                         // items stand right ON the counter top, against the light wall
     requestSlot: {x:40, y:24, w:20, h:27},
-    objectScale: .82,
+    objectScale: 1.7,   // a bit larger than life so the breads read clearly on the counter
     cast: {
       krueger: {name:'Frau Krüger', set:'assets/cast/baker/', standing:'assets/cast/baker/standing.svg', heightCm:165,
-                slot:{x:78,floor:89,w:19,h:48}, onStage:true, anchor:true, aliases:['Frau Krüger','Krüger'],
-                bossForm:{svg:'assets/cast/baker/monster.svg', slot:{x:50,floor:89,w:34,h:62}}},
+                slot:{x:57,floor:89,w:19,h:48}, onStage:true, anchor:true, aliases:['Frau Krüger','Krüger'],
+                bossForm:{svg:'assets/cast/baker/monster.svg', slot:{x:44,floor:89,w:32,h:62}}},
       jonas:   {name:'Jonas', set:'assets/cast/jonas/', memory:true, fixed:true,
                 slot:{x:-5,y:24,w:18}, onStage:false, aliases:['Jonas']},
     },
@@ -156,10 +157,24 @@ window.LESSON_DE_A2_BAKERY = (function(){
   const boss = {
     title:'Frau Krüger und die letzte Brezel',
     intro:[
-      {who:'krueger', text:'So! Die letzte Brezel bekommt nur, wer die Prüfung der Endungen besteht!'},
+      {who:'krueger', text:'Halt! Die letzte Brezel gehört mir!'},
       {who:'jonas', text:'Oh no. I am getting popcorn.', enter:true},
     ],
-    taunts:['Vier Brötchen? Mutig. Aber dein „einen“ ist noch im Ofen.', 'Hm. Knusprig ist das noch nicht.', 'Fast! Aber nur fast.', 'Toll. Meine Brezeln sprechen besser Deutsch.', 'Ach so? Das ist ja ganz neu!'],
+    powerUp:'Jetzt wird’s heiß!',
+    taunts:[
+      [
+        {text:'Oh nein! Mein Brot weint!', clip:'hit-1.mp3'},
+        {text:'Huch! Mein Brot hat gepupst!', clip:'hit-1-bread.mp3'},
+      ],
+      [
+        {text:'Mein Brot kann das besser!', clip:'hit-2.mp3'},
+        {text:'Wer hat meinem Toast eine Hose angezogen?!', clip:'hit-2-toast.mp3'},
+      ],
+      [
+        {text:'Jetzt reicht’s! Mein Brot ist sauer!', clip:'hit-3.mp3'},
+        {text:'Aua! Meine Brezel beißt mich!', clip:'hit-3-brezel.mp3'},
+      ],
+    ],
     jonas:['Psst… it is „einen“! I think.', 'I would have just taken cake.', 'You can do this! …Maybe.', 'By the way, I do not do sports any more.'],
     victory:{who:'krueger', text:'Die Grammatik ist knusprig. Die Brezel gehört dir.'},
     defeat:{who:'krueger', text:'Noch nicht ganz. Wir üben kurz, dann versuchen wir es nochmal!'},

@@ -131,6 +131,7 @@
       return id;
     })();
     await asked;
+    if(!verdict.valid) window.GameHealth?.negative('silly', `${item}? not in a bakery`);   // her sarcastic refusal costs health
     await scene.line({speaker:who, text:reply.text, mood:reply.mood, cues:{expr:{[who]:reply.expr}}});
     return {verdict, reply, picture};
   }
@@ -169,7 +170,6 @@
                                          objectsMentioned: (understood.objects||[]).map(o=>({name:o.german, wouldThisPlaceHaveIt:o.plausible}))});
     const out = await agent.respond(transcript, {task, mode, extra});
     if(out.stale) return {...base, verdict:'unclear', line:null};
-    if(mode === 'boss' && window.Voice?.setBossAnger) Voice.setBossAnger(Math.max(Voice.bossAnger?.() ?? 0, out.anger));
     showItem(out);
     const said = {expr: out.expr, line: out.reply, intensity: out.intensity, mood: out.mood, patience: out.patience, source: out.source, fb: out.feedback || base.fb};
     const j = out.judgement || {};
@@ -179,9 +179,12 @@
     // no free passes: a grammar note or something absurd always costs, whatever label the agent picked
     const absurd = (understood?.objects||[]).some(o=>!o.plausible) || out.itemValid === false && !!out.item;
     let cat = j.category;
+    if(base.reason === 'smallTalk') cat = 'small_talk';    // the rules already spotted chit-chat
     if(['correct','on_topic','unclear'].includes(cat)){
       if(absurd || j.sensible === false) cat = 'silly';
       else if(j.grammarIssue) cat = 'grammar';
+      // anything that gets a negative or sarcastic reaction from her costs health
+      else if(cat !== 'correct' && (j.negative === true || ['annoyed','grumpy','angry'].includes(out.expr))) cat = 'sarcastic';
     }
     // everything else: the agent's judgement
     switch(cat){
@@ -190,7 +193,7 @@
       case 'on_topic':  return {...base, ...said, verdict:'onPurpose', heart:false, xpDelta:0};
       case 'grammar':   return {...base, ...said, verdict:'wrong', heart:true, xpDelta:0, fb: j.grammarIssue || out.feedback};
       case 'unclear':   return {...base, ...said, verdict:'unclear', heart:false, xpDelta:0};
-      default:          return {...base, ...said, verdict:'deviation', reason:j.category, heart:true, xpDelta:-5};   // silly, rude, off_topic, english
+      default:          return {...base, ...said, verdict:'deviation', reason:cat, heart:true, xpDelta:-5};   // small_talk, silly, rude, off_topic, english, sarcastic
     }
   }
 
@@ -204,6 +207,8 @@
     const picked = {...out, item: out.item || item};
     showItem(picked);
     await asked;
+    const negative = !out.itemValid || out.judgement?.negative === true || ['annoyed','grumpy','angry'].includes(out.expr);
+    if(negative) window.GameHealth?.negative(out.judgement?.category === 'small_talk' ? 'small_talk' : 'silly', `${item}? not in a bakery`);
     await sc.line({speaker:who, text:out.reply, cues:{expr:{[who]:out.expr}}});
     return {verdict:{valid: !!out.itemValid, reason: out.feedback, source: out.source}, reply:out};
   }

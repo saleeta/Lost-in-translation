@@ -9,6 +9,7 @@
   const { html, setHTML, el } = SafeDOM;
   const esc = s => html`${s}`;   // escaped text that can be placed inside html``
   const wait = ms => new Promise(r=>setTimeout(r, ms));
+  const cue = name => window.GameAudio?.play(name);
   const shuffle = a => { a = [...a]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   const QUEST_EN = {q1:'Jonas’ shopping note', q2:'Order like a pro', q3:'Sold out!', q4:'That’ll be…', q5:'A little small talk'};
   const questName = q => QUEST_EN[q.id] || q.goal || q.title;
@@ -35,42 +36,56 @@
   };
 
   /* ---------- HUD ---------- */
-  let hurtCtx = null;
-  function hurtSound(){   // a small downward "ow" blip whenever a heart is lost
-    try{ if(window.Voice?.isMuted?.()) return;
-      hurtCtx = hurtCtx || new (window.AudioContext||window.webkitAudioContext)();
-      if(hurtCtx.state==='suspended') hurtCtx.resume();
-      const t = hurtCtx.currentTime;
-      const o = hurtCtx.createOscillator(), g = hurtCtx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(240, t);
-      o.frequency.exponentialRampToValueAtTime(70, t + .28);
-      g.gain.setValueAtTime(.1, t);
-      g.gain.exponentialRampToValueAtTime(.0001, t + .38);
-      o.connect(g); g.connect(hurtCtx.destination);
-      o.start(t); o.stop(t + .42);
-    }catch(e){}
-  }
   function renderHearts(anim){
     const meter = $('#hearts');
-    const max = Scoring.MAX_HEARTS;
+    const max = Scoring.MAX_HP, left = Scoring.MAX_MISTAKES - run.mistakes;
     const previous = Number(meter.getAttribute('aria-valuenow'));
     meter.setAttribute('aria-valuemax', max);
-    meter.setAttribute('aria-valuenow', run.hearts);
-    meter.querySelector('.health-value').textContent = `${run.hearts}/${max}`;
-    meter.style.setProperty('--health-fill', `${100 * run.hearts / max}%`);
-    meter.style.setProperty('--health-tick', `${100 / max}%`);
-    meter.classList.toggle('is-low', run.hearts <= 2);
-    if(anim && run.hearts < previous){ hurtSound(); lossFx('heart', run.hearts - previous); }
+    meter.setAttribute('aria-valuenow', run.hp);
+    meter.setAttribute('aria-valuetext', `${run.hp} of ${max} health, ${left} mistakes before the boss`);
+    meter.querySelector('.health-value').textContent = `${run.hp} HP · ${'✗'.repeat(run.mistakes)}${'·'.repeat(Math.max(0, left))}`;
+    meter.title = `${left} mistake${left===1?'':'s'} left before Frau Krüger loses it (boss fight)`;
+    meter.style.setProperty('--health-fill', `${100 * run.hp / max}%`);
+    meter.style.setProperty('--health-tick', `${100 / Scoring.MAX_MISTAKES}%`);
+    meter.classList.toggle('is-low', run.hp <= 40 || left <= 1);
+    if(anim && run.hp < previous){ cue('incorrect'); lossFx('heart', run.hp - previous, lastLoss); }
   }
+  let lastLoss = '';
+  const LOSS_LABEL = {silly:'that makes no sense here', smalltalk:'no time for chit-chat', waiting:'you kept her waiting', wrong:'wrong', grammar:'grammar'};
+
+  /* ---------- health: anything that gets a negative or sarcastic reaction from her costs HP ----------
+     One loss per learner turn (a wrong answer and her sarcastic reply to it are charged once).
+     Losses from outside a question (live talk, the request box, keeping her waiting) go through penalize();
+     if one of them is the 3rd mistake, the current question stops and the boss fight starts. */
+  let lastPenalty = 0, stepSignal = null, bossPending = false, lessonActive = false;
+  const ONE_LOSS_MS = 3500;
+  function afterLoss(loss, label){
+    lastPenalty = Date.now();
+    lastLoss = label || LOSS_LABEL[loss.kind];
+    hud(true);
+    window.Voice?.setAnnoyance?.(run.mistakes);      // her voice gets more annoyed with every mistake (js/voice.js)
+    scene?.setPatience?.(run.mistakes);             // and her face: annoyed → grumpy → angry
+  }
+  const GameHealth = {
+    penalize(kind, label){
+      if(!run || !lessonActive || document.body.classList.contains('boss-mode')) return false;
+      if(Date.now() - lastPenalty < ONE_LOSS_MS) return false;
+      afterLoss(Scoring.penalize(run, kind), label);
+      if(Scoring.bossCheck(run) && stepSignal){ bossPending = true; stepSignal.abort(); }
+      return true;
+    },
+    // a negative / sarcastic reaction from her that the game did not grade itself
+    negative(reason, label){ return GameHealth.penalize(/small/.test(reason||'') ? 'small_talk' : reason === 'waiting' ? 'waiting' : reason === 'grammar' ? 'grammar' : 'silly', label); },
+  };
+  window.GameHealth = GameHealth;
   // every loss is seen and heard: the bar flashes red and shakes, a red "−1" floats off it
   function lossFx(kind, n, reason){
     const host = kind === 'heart' ? $('#hearts') : $('#xp'); if(!host) return;
     host.classList.remove('is-hurt'); void host.offsetWidth; host.classList.add('is-hurt');
     setTimeout(()=>host.classList.remove('is-hurt'), 700);
-    const f = el('span', 'float loss', (kind==='heart' ? '−' + Math.abs(n) + ' ♥' : '−' + Math.abs(n) + ' XP') + (reason ? ' · ' + reason : ''));
+    const f = el('span', 'float loss', (kind==='heart' ? '−' + Math.abs(n) + ' HP' : '−' + Math.abs(n) + ' XP') + (reason ? ' · ' + reason : ''));
     host.append(f); setTimeout(()=>f.remove(), 1500);
-    if(kind !== 'heart') hurtSound();
+    if(kind !== 'heart') cue('incorrect');
   }
   function renderXp(gain){
     const x = $('#xp'); setHTML(x, html`${run.xp}<small>XP</small>`);
@@ -116,8 +131,12 @@
       const panel = $('#panel'); panel.replaceChildren(el('p','waiting','…'));
       hintStep = null;
       renderHint();
-      let finished = false, mistakes = 0;
-      const finish = r => { if(finished) return; finished = true; resolve(r); };
+      let finished = false, mistakes = 0, talking = null, arming = false;
+      const micState = on => window.dispatchEvent(new CustomEvent('sprachwelt-mic', {detail:on}));
+      const cancelTalk = ()=>{
+        if(talking){ talking.cancel(); talking = null; micState(false); }
+      };
+      let finish = r => { if(finished) return; finished = true; cancelTalk(); resolve(r); };   // let: the waiting timer wraps it
       if(ctx.signal) ctx.signal.onabort = ()=>finish('aborted');
 
       // NPC lines first (voice + bubble); listening steps hide the text
@@ -137,7 +156,7 @@
       const fb = el('div','feedback'); panel.append(fb);
       if(step.npc?.some(n=>n.hide)){
         const lb = el('div','listenbar');
-        const again = el('button','', '🔊 Nochmal hören'); again.onclick = async ()=>{ again.disabled = true; await speakNpc(); again.disabled = false; };
+        const again = el('button','', '🔊 Nochmal hören'); again.onclick = async ()=>{ cue('select'); again.disabled = true; await speakNpc(); again.disabled = false; };
         lb.append(again); body.append(lb);
       }
 
@@ -147,11 +166,21 @@
       };
 
       async function onWrong(given, fbText, point, kind='wrong', react=null){
+        cancelTalk();
         mistakes++;
-        if(ctx.mode==='lesson'){ Scoring.wrong(run, step, point); hud(true); }
+        if(ctx.mode==='lesson'){
+          // a mistake already charged this turn (e.g. her sarcastic reply came first) is not charged twice
+          if(Date.now() - lastPenalty >= ONE_LOSS_MS) afterLoss(Scoring.wrong(run, step, point, kind));
+        }
         showFeedback(false, fbText || 'Not quite. Try again.');
         panel.classList.add('shake'); setTimeout(()=>panel.classList.remove('shake'), 500);
-        await contract.showLine('you', given, {result:'wrong'});
+        const shown = contract.showLine('you', given, {result:'wrong'});
+        if(ctx.mode==='boss'){
+          await ctx.onWrong?.(step, point || step.point, kind);
+          await shown;
+          return;
+        }
+        await shown;
         const npc = (step.npc && step.npc[0]?.who) || 'krueger';
         if(react?.expr) contract.react(npc, react.expr);
         if(ctx.mode==='lesson'){
@@ -161,7 +190,9 @@
             if(window.CharacterAgents){
               const task = {asked:(step.npc||[]).map(n=>n.text).join(' '), prompt:step.prompt, step,
                             expected:[step.model, step.answer, ...(step.choices||[]).filter(c=>c.ok).map(c=>c.t)].filter(Boolean)};
-              const r = await CharacterAgents.get(npc).react('the learner gave a wrong answer', {learnerSaid:given, task, mode:'lesson', fallback:written});
+              // the agent knows how close she is to losing it: mistake 1, 2 or 3 (3 = the boss fight starts)
+              const patience = `mistake ${run.mistakes} of ${Scoring.MAX_MISTAKES} before you lose your temper: sound ${['slightly annoyed','clearly annoyed','completely fed up'][Math.min(run.mistakes, 3) - 1] || 'annoyed'}`;
+              const r = await CharacterAgents.get(npc).react(`the learner gave a wrong answer (${patience})`, {learnerSaid:given, task, mode:'lesson', fallback:written});
               line = r.text; if(r.expr) contract.react(npc, r.expr);
             } else line = written;
           }
@@ -171,8 +202,10 @@
         if(await ctx.onWrong?.(step, point || step.point, kind)) finish('retry');
       }
       async function onRight(sayText){
+        cancelTalk();
         let gain = 0;
         if(ctx.mode==='lesson'){ hintStep = null; gain = Scoring.correct(run, step).xp; hud(false, gain); }
+        cue(step.type==='pay' ? 'checkout' : ctx.mode==='lesson' && run.combo>=2 ? 'combo' : 'correct');
         showFeedback(true, mistakes ? 'Correct! On we go.' : ['Great!','Exactly!','Perfect!','Well done!'][Math.floor(Math.random()*4)]);
         body.querySelectorAll('button').forEach(b=>b.disabled = true);
         if(sayText) await contract.showLine('you', sayText, {result:'correct', cues:step.cues});
@@ -186,24 +219,27 @@
              and when you're stuck in "ähm". Each turn is judged in the setting:
              correct / fits the scene → fine · grammar mistake → −1 heart · deviation (off-menu, off-topic, English) → upset, −1 heart, −5 XP */
       const npcOf = () => (step.npc && step.npc[0]?.who) || 'krueger';
-      let talkUI = null, talking = null, relistens = 0;
+      let talkUI = null, relistens = 0;
       async function handleTurn(res, opts={}){
         if(finished || !window.Turn) return;
+        const local = ctx.mode==='boss' && Turn.judge({step, transcript:res.transcript, metrics:res.metrics, status:res.status, mode:ctx.mode});
+        const immediate = local && (['correct','wrong','noise','silence','unclear'].includes(local.verdict) || local.hesitation.heavy);
         // the understanding agent listens to the recording: exact words, language, translation, objects
         let u = null;
-        if(window.Agents?.understand && res.status === 'speech' && (res.wav || res.transcript)){
+        if(!immediate && window.Agents?.understand && res.status === 'speech' && (res.wav || res.transcript)){
           talkUI && (talkUI.state.textContent = '👂 Understanding…');
           u = await Agents.understand({heard: res.transcript || '', wav: res.wav || null, step});
           if(u){ res = {...res, transcript: u.heard || u.meant || res.transcript}; if(talkUI?.input) talkUI.input.value = res.transcript; }
         }
         if(u){ Agents.rejectObjects(u); Agents.pendingUnderstanding = u; }   // the transcript line gets language + translation
-        const v = window.Agents ? await Agents.judgeTurn({step, transcript:res.transcript, metrics:res.metrics, status:res.status, who:npcOf(), mode:ctx.mode, understood:u})
-                                : Turn.judge({step, transcript:res.transcript, metrics:res.metrics, status:res.status, mode:ctx.mode});
+        const v = immediate ? local : window.Agents ? await Agents.judgeTurn({step, transcript:res.transcript, metrics:res.metrics, status:res.status, who:npcOf(), mode:ctx.mode, understood:u})
+                                                    : Turn.judge({step, transcript:res.transcript, metrics:res.metrics, status:res.status, mode:ctx.mode});
         const npc = npcOf();
         const heard = res.transcript || '';
         if(ctx.mode==='boss' && v.hesitation.heavy && v.verdict!=='correct'){ await onWrong(heard || '…', 'Ähm, ähm, ähm! Say it in one go.', null, 'filler'); return; }
         switch(v.verdict){
           case 'noise': case 'silence': case 'unclear':
+            cue('retry');
             showFeedback(false, v.fb);
             contract.react(npc, v.expr); await contract.showLine(npc, v.line);
             if(opts.auto && relistens++ < 2) startTalk(true);
@@ -220,35 +256,40 @@
             if(!finished && opts.auto) startTalk(true);
             return;
           case 'onPurpose':
+            cue('retry');
             showFeedback(false, v.fb);
             await contract.showLine('you', heard, {});
             contract.react(npc, v.expr); await contract.showLine(npc, v.line);
             if(opts.auto) startTalk(true);
             return;
           case 'deviation':
-            if(ctx.mode==='lesson' && v.xpDelta){ run.xp += v.xpDelta; lossFx('xp', v.xpDelta, v.reason==='silly' ? 'that makes no sense here' : 'off topic'); }
-            await onWrong(heard, v.fb, null, 'deviation', {line:v.line, expr:v.expr});
+            if(ctx.mode==='lesson' && v.xpDelta){ run.xp += v.xpDelta; }
+            await onWrong(heard, v.fb, null, /small/i.test(v.reason||'') ? 'small_talk' : 'deviation', {line:v.line, expr:v.expr});
             if(!finished && opts.auto) startTalk(true);
             return;
         }
       }
       async function startTalk(auto){
-        if(finished || talking || !talkUI) return;
+        if(finished || talking || arming || !talkUI) return;
         if(!(window.Listen && Listen.supported())){ talkUI.state.textContent = 'Microphone not available: type instead.'; return; }
-        const micState = on => window.dispatchEvent(new CustomEvent('sprachwelt-mic', {detail:on}));
+        arming = true;
         try{
           micState(true);
-          talking = await Listen.turn({ gradium: Voice.mode()==='gradium',
+          const session = await Listen.turn({ gradium: Voice.mode()==='gradium',
             onState: st => { talkUI.root.dataset.state = st; talkUI.state.textContent = {listening:'🎧 Listening… just start talking', speech:'🗣 Hearing you…', pause:'… (pause)', filler:'Ähm? Say it in one go!', done:'⏳ Thinking…', calibrating:'🎧 One moment…'}[st] || st; },
             onLevel: (lv, sp) => { talkUI.meter.style.width = Math.round(lv*100)+'%'; talkUI.meter.classList.toggle('speech', sp); if(sp) panel.dispatchEvent(new Event('input')); } });
+          arming = false;
+          if(finished){ session.cancel(); micState(false); return; }
+          talking = session;
           talkUI.btn.textContent = '■'; talkUI.btn.classList.add('rec');
-          const res = await talking.done;
+          const res = await session.done;
+          if(talking && talking!==session) return;
           talking = null; micState(false); talkUI.btn.textContent = '🎤'; talkUI.btn.classList.remove('rec'); talkUI.meter.style.width = '0';
           if(res.status === 'cancelled' || finished) return;
           if(res.transcript && talkUI.input) talkUI.input.value = res.transcript;
           await handleTurn(res, {auto});
           if(!talking && talkUI){ talkUI.root.dataset.state = 'idle'; talkUI.state.textContent = 'Tap 🎤 and speak'; }
-        } catch(e){ talking = null; micState(false); showFeedback(false, e.message); talkUI.btn.textContent = '🎤'; talkUI.btn.classList.remove('rec'); }
+        } catch(e){ arming = false; talking = null; micState(false); if(!finished){ cue('retry'); showFeedback(false, e.message); talkUI.btn.textContent = '🎤'; talkUI.btn.classList.remove('rec'); } }
       }
       function buildTalk(withInput){
         const root = el('div','talk'), btn = el('button','mic','🎤'), state = el('span','talk-state','Tap 🎤 and speak'), bar = el('div','talk-meter'), meter = el('i');
@@ -300,12 +341,13 @@
         const words = step.answer.split(' '), ans = el('div','tiles-answer'), bank = el('div','tiles-bank');
         const tiles = shuffle([...words, ...(step.extra||[])]).map(w=>{
           const t = el('button','tile', w); t.dataset.w = w;
-          t.onclick = ()=>{ if(t.classList.contains('used')) return; t.classList.add('used'); const p = el('button','tile', w); p.onclick = ()=>{ p.remove(); t.classList.remove('used'); }; p.dataset.w = w; ans.append(p); };
+          t.onclick = ()=>{ if(t.classList.contains('used')) return; cue('tile'); t.classList.add('used'); const p = el('button','tile', w); p.onclick = ()=>{ cue('back'); p.remove(); t.classList.remove('used'); }; p.dataset.w = w; ans.append(p); };
           return t;
         });
         bank.append(...tiles);
         const check = el('button','primary','Check'), clear = el('button','','Reset');
-        clear.onclick = ()=>{ ans.replaceChildren(); tiles.forEach(t=>t.classList.remove('used')); };
+        const clearTiles = ()=>{ ans.replaceChildren(); tiles.forEach(t=>t.classList.remove('used')); };
+        clear.onclick = ()=>{ if(ans.childElementCount) cue('back'); clearTiles(); };
         check.onclick = async ()=>{
           const said = [...ans.children].map(c=>c.dataset.w).join(' ');
           if(!said) return;
@@ -313,7 +355,7 @@
           check.disabled = clear.disabled = true;
           const m = (step.mistakes||[]).find(m=>(' '+said+' ').includes(' '+m.has+' '));
           await onWrong(said + '.', m ? m.fb : 'The words or their order aren\'t right yet.', m?.point);
-          if(!finished){ check.disabled = clear.disabled = false; clear.onclick(); }
+          if(!finished){ check.disabled = clear.disabled = false; clearTiles(); }
         };
         body.append(ans, bank, el('div','row'));
         body.lastChild.style.cssText = 'display:flex;gap:8px'; body.lastChild.append(check, clear);
@@ -326,10 +368,10 @@
         let paid = [];
         const fmt = v => v.toFixed(2).replace('.',',') + ' €';
         const sum = () => Math.round(paid.reduce((a,b)=>a+b,0)*100)/100;
-        const redraw = () => { list.replaceChildren(...paid.map((v,i)=>{ const c = el('span','c', fmt(v)); c.title='take back'; c.onclick=()=>{ paid.splice(i,1); redraw(); }; return c; })); total.textContent = fmt(sum()); };
+        const redraw = () => { list.replaceChildren(...paid.map((v,i)=>{ const c = el('span','c', fmt(v)); c.title='take back'; c.onclick=()=>{ cue('back'); paid.splice(i,1); redraw(); }; return c; })); total.textContent = fmt(sum()); };
         const row = el('div','coins');
-        coins.forEach(([v,label,cls])=>{ const c = el('button','coin '+(cls|| (v>=1?'':'silver')), label); c.onclick=()=>{ paid.push(v); redraw(); }; row.append(c); });
-        const payBtn = el('button','primary','Pay'), clr = el('button','','Take back'); clr.onclick = ()=>{ paid = []; redraw(); };
+        coins.forEach(([v,label,cls])=>{ const c = el('button','coin '+(cls|| (v>=1?'':'silver')), label); c.onclick=()=>{ cue(cls==='note5' ? 'tile' : 'coin'); paid.push(v); redraw(); }; row.append(c); });
+        const payBtn = el('button','primary','Pay'), clr = el('button','','Take back'); clr.onclick = ()=>{ if(paid.length) cue('back'); paid = []; redraw(); };
         payBtn.onclick = async ()=>{
           const s = sum(); if(!s) return;
           if(Math.abs(s - step.amount) < .001) return onRight(`Hier, bitte: ${fmt(s)}.`);
@@ -350,12 +392,43 @@
         body.append(buildTalk(false));   // answer by voice too: say the option out loud
       }
       ctx.onReady?.();   // the learner can answer from now on (boss timers start here)
+      if(ctx.mode==='lesson') waitImpatiently();
+
+      /* --- she is busy and hates waiting: a long silence makes her impatient, then costs health --- */
+      function waitImpatiently(){
+        const npc = npcOf();
+        let t = null, nudges = 0, paused = false;
+        const NUDGE_MS = [14000, 12000, 12000];
+        const arm = ()=>{ clearTimeout(t); if(!finished && !paused) t = setTimeout(nudge, NUDGE_MS[Math.min(nudges, NUDGE_MS.length-1)]); };
+        const activity = ()=>arm();
+        const mic = e=>{ paused = !!e.detail; arm(); };
+        const live = ()=>window.LiveTalk && window.LiveTalk.state !== 'idle';
+        async function nudge(){
+          if(finished) return;
+          if(live() || document.body.classList.contains('boss-mode') || $('#overlay')?.classList.contains('show')){ arm(); return; }
+          nudges++;
+          const line = window.Cast ? Cast.line(npc, nudges === 1 ? 'waiting' : 'waitingAgain') : {text: nudges === 1 ? 'Na? Ich warte.' : 'Schnell, bitte! Ich habe Kunden.', expr:'annoyed'};
+          contract.react(npc, nudges === 1 ? 'annoyed' : 'grumpy');
+          if(nudges > 1) GameHealth.penalize('waiting');      // the first nudge is a warning, then waiting costs health
+          await contract.showLine(npc, line.text, {noProps:true});
+          arm();
+        }
+        panel.addEventListener('pointerdown', activity); panel.addEventListener('keydown', activity); panel.addEventListener('input', activity);
+        window.addEventListener('sprachwelt-mic', mic);
+        const stop = ()=>{ clearTimeout(t); panel.removeEventListener('pointerdown', activity); panel.removeEventListener('keydown', activity);
+                           panel.removeEventListener('input', activity); window.removeEventListener('sprachwelt-mic', mic); };
+        const done = finish;
+        finish = r => { stop(); done(r); };
+        arm();
+      }
     });
   }
 
   /* ---------- lesson flow ---------- */
   async function playLesson(){
     run = Scoring.newRun(L); wrongIx = 0; hud(false); setCurQuest(null);
+    window.Voice?.setAnnoyance?.(0); scene.resetPatience?.(); lessonActive = true; lastPenalty = 0; bossPending = false;
+    Boss.warmVoice(L);
     for(const n of L.intro){
       if(n.enter) await contract.enter(n.who);
       await contract.showLine(n.who, n.text);
@@ -365,23 +438,32 @@
       setCurQuest(q);
       for(const step of q.steps){
         let r;
+        const fight = async ()=>{
+          const b = Scoring.bossCheck(run);
+          if(!b) return false;
+          bossPending = false;
+          await Boss.run({lesson:L, run, contract, scene, runStep, skill:b.skill, reason:b.reason, hud, setCurQuest});
+          setCurQuest(q); hud(true);
+          window.Voice?.setAnnoyance?.(0);   // the boss is over: patience restored
+          scene.resetPatience?.();
+          return true;
+        };
         do {
-          r = await runStep(step, {mode:'lesson', onWrong: async ()=>{
-            const b = Scoring.bossCheck(run);
-            if(!b) return false;
-            run.bossTriggered[b.skill] = true;
-            await Boss.run({lesson:L, run, contract, scene, runStep, skill:b.skill, reason:b.reason, hud, setCurQuest});
-            setCurQuest(q); hud(true);
-            return true;
-          }});
+          stepSignal = {aborted:false, onabort:null, abort(){ if(!this.aborted){ this.aborted = true; this.onabort?.(); } }};
+          r = await runStep(step, {mode:'lesson', signal: stepSignal, onWrong: fight});
+          // her patience ran out outside the question (waiting, small talk in live talk…): boss now, then the question again
+          if(r === 'aborted' && bossPending){ await fight(); r = 'retry'; }
         } while(r === 'retry');
+        stepSignal = null;
       }
       run.questsDone[q.id] = true;
+      cue('quest');
       contract.questResult(q, 'done');
       toast(`✓ Quest complete: ${questName(q)}`);
       hud(false);
     }
     setCurQuest(null);
+    lessonActive = false;
     for(const n of L.outro) await contract.showLine(n.who, n.text);
     endScreen();
   }
@@ -395,6 +477,7 @@
     const LESSONS = [
       {n:0, emoji:'🐾', title:'Welches Tier ist das?', sub:'A0 · Animal silhouettes', locked:false},
       {n:'fusion', emoji:'🦋', title:'Tier-Mix', sub:'A0 · Animal fusions', locked:false},
+      {n:'prep', emoji:'🐕', title:'Wo ist der Hund?', sub:'A1 · Prepositions', locked:false},
       {n:1, emoji:'🥨', title:'Die Bäckerei um die Ecke', sub:'Einkaufen · Essen', locked:false},
       {n:2, emoji:'🛋', title:'Die WG-Besichtigung', sub:'Wohnen', locked:true},
       {n:3, emoji:'🤒', title:'Hatschi! Beim Arzt', sub:'Gesundheit', locked:true},
@@ -416,13 +499,15 @@
           </button>`)}
       </div>
       <p class="lead" style="margin-top:14px">🔊 Voice: <b>${{gradium:'Gradium (natural German voices + speech input)', browser:'your browser\'s German voice', text:'text only (no German voice found)'}[Voice.mode()]}</b></p>`);
-    m.querySelector('[data-n="0"]').onclick = ()=>AnimalLesson.start(m,startScreen);
-    m.querySelector('[data-n="fusion"]').onclick = ()=>AnimalLesson.start(m,startScreen,{fusion:true});
-    m.querySelector('[data-n="1"]').onclick = ()=>{ closeOverlay(); if(window.Music) Music.start(); playLesson(); };
+    m.querySelector('[data-n="0"]').onclick = ()=>{ cue('select'); AnimalLesson.start(m,startScreen); };
+    m.querySelector('[data-n="fusion"]').onclick = ()=>{ cue('select'); AnimalLesson.start(m,startScreen,{fusion:true}); };
+    m.querySelector('[data-n="prep"]').onclick = ()=>{ cue('select'); window.PrepLesson.start(m,startScreen); };
+    m.querySelector('[data-n="1"]').onclick = ()=>{ cue('select'); closeOverlay(); if(window.Music) Music.start(); playLesson(); };
   }
 
   function endScreen(){
     if(window.Music) Music.stop();
+    cue('complete');
     const stars = Scoring.stars(run, L), acc = Math.round(Scoring.accuracy(run, L)*100), mastery = Scoring.mastery(run);
     const prev = load();
     const save = { bestStars: Math.max(stars, prev?.bestStars||0), bestXp: Math.max(run.xp, prev?.bestXp||0),
@@ -439,7 +524,7 @@
       <div class="merken">${run.review.length ? run.review.map(p=>html`<div><b>${L.points[p]?.title||p}</b>${L.points[p]?.rule||''}</div>`) : html`<div><b>Nothing to review!</b>Every answer was right the first time.</div>`}</div>
       <div class="nextloc"><span class="lock">🔒</span><div><b>Next: ${L.next}</b><br><small>Wechselpräpositionen and furniture. Coming soon.</small></div></div>
       <div class="row"><button class="primary" id="againBtn">Play again</button></div>`);
-    m.querySelectorAll('.stars span').forEach((s,i)=>setTimeout(()=>s.classList.toggle('on', i<stars), 400+i*350));
+    m.querySelectorAll('.stars span').forEach((s,i)=>setTimeout(()=>{ if(i<stars){ s.classList.add('on'); cue('star'); } }, 680+i*350));
     m.querySelector('#againBtn').onclick = restart;
   }
 
@@ -457,10 +542,17 @@
     $('#stage').before(el('div','bossbar', html`<span>🥨 Boss</span><span class="shields" id="shields"></span><span class="mut" id="mut"></span>`));
     $('#stage').append(el('div','timer'));
     $('#stage').querySelector('.timer').id = 'timer';
-    $('#muteBtn').onclick = ()=>{ const m = $('#muteBtn').textContent==='🔊'; Voice.setMuted(m); $('#muteBtn').textContent = m ? '🔇' : '🔊'; };   // also mutes the fight music
-    $('#transcriptBtn').onclick = ()=> document.body.classList.toggle('show-chat');
+    const mute = $('#muteBtn');
+    mute.onclick = ()=>{
+      const muted = !Voice.isMuted();
+      Voice.setMuted(muted);
+      mute.textContent = muted ? '🔇' : '🔊';
+      mute.setAttribute('aria-pressed', String(muted));
+    };
+    $('#transcriptBtn').onclick = ()=> cue(document.body.classList.toggle('show-chat') ? 'select' : 'back');
     const toolsButton = $('#lessonToolsBtn');
     const setToolsOpen = open => {
+      cue(open ? 'select' : 'back');
       document.body.classList.toggle('show-lesson-tools', open);
       toolsButton.setAttribute('aria-expanded', String(open));
     };
@@ -473,7 +565,7 @@
     });
     $('#restartBtn').onclick = restart;
     run = Scoring.newRun(L); hud(false);
-    $('#hintBtn').onclick = ()=>{ if(hintStep && Scoring.useHint(run,hintStep)) renderHint(); };
+    $('#hintBtn').onclick = ()=>{ if(hintStep && Scoring.useHint(run,hintStep)){ cue('hint'); renderHint(); } };
     $('#panel').replaceChildren(el('p','waiting','Press “Let’s go!” to start.'));
     startScreen();
     if(location.hash === '#scene') closeOverlay();   // QA: screenshot the bare scene
@@ -485,6 +577,7 @@
     run.xp = run.xp + n;            // live-talk penalties may take XP below zero so they are always visible
     hud(false, n > 0 ? n : 0);
     if(n < 0) lossFx('xp', n);
+    if(n > 0) cue('xp');
     if(reason) toast((n >= 0 ? '+' : '−') + Math.abs(n) + ' XP · ' + reason);
   }
   window.Game = { on, emit, runStep, contract, addXp, get run(){ return run; } };

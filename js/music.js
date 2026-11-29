@@ -4,10 +4,10 @@
    speaks (sprachwelt-speaking), drops to a whisper while the learner records (sprachwelt-mic),
    goes silent during the boss fight (sprachwelt-boss) and follows the mute button (sprachwelt-mute). */
 (function(){
-  const state = { ctx:null, master:null, playing:false, muted:false, boss:false, talking:false, mic:false,
+  const state = { master:null, playing:false, boss:false, fallbackBoss:false,
                   timer:null, step:0, nextT:0 };
 
-  const LEVEL = { base:.5, talk:.16, mic:.05 };          // master gain per state (boss: 0)
+  const BASE_LEVEL = .5;
   const TEMPO = 66;                                      // bpm
   const BEAT = 60 / TEMPO;                               // seconds per quarter note
   const BARS = 4;
@@ -21,21 +21,13 @@
     { mel:[67,71,74,79], pad:[55,59,62], bass:31 },
   ];
 
-  function ctx(){
-    if(!state.ctx){
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if(!AC) return null;
-      state.ctx = new AC();
-    }
-    if(state.ctx.state === 'suspended') state.ctx.resume();
-    return state.ctx;
-  }
+  const ctx = () => window.GameAudio?.context();
   function master(){
     const c = ctx(); if(!c) return null;
     if(!state.master){
       state.master = c.createGain();
       state.master.gain.value = 0;
-      state.master.connect(c.destination);
+      state.master.connect(GameAudio.bus('music'));
     }
     return state.master;
   }
@@ -91,18 +83,23 @@
     const c = ctx(); if(!c) return;
     if(state.nextT < c.currentTime + .05) state.nextT = c.currentTime + .05;
     while(state.nextT < c.currentTime + .9){
-      scheduleBar(state.step % BARS, state.nextT);
+      const bar = state.step % BARS;
+      if(!state.boss) scheduleBar(bar, state.nextT);
+      else if(state.fallbackBoss){
+        const root = [36,36,32,34][bar];
+        for(let i=0; i<8; i++) pluck(state.nextT + i*BEAT/2, root + (i%4===3 ? 12 : 0), i%2 ? .08 : .15, false);
+        pad(state.nextT, [root+24,root+31,root+36], BEAT*4);
+      }
       state.nextT += BEAT*4;
       state.step++;
     }
   }
 
   function target(){
-    if(!state.playing || state.boss || state.muted) return 0;
-    return state.mic ? LEVEL.mic : state.talking ? LEVEL.talk : LEVEL.base;
+    return state.playing && (!state.boss || state.fallbackBoss) ? BASE_LEVEL : 0;
   }
   function retarget(){
-    const m = master(); if(!m) return;
+    const m = state.master; if(!m) return;
     const t = ctx().currentTime;
     m.gain.cancelScheduledValues(t);
     m.gain.setValueAtTime(m.gain.value, t);
@@ -112,6 +109,8 @@
   const api = {
     start(){
       const c = ctx(); if(!c) return;
+      GameAudio.unlock();
+      master();
       state.playing = true;
       state.step = 0; state.nextT = c.currentTime + .08;
       if(!state.timer) state.timer = setInterval(scheduler, 250);
@@ -120,17 +119,26 @@
     stop(){
       state.playing = false;
       if(state.timer){ clearInterval(state.timer); state.timer = null; }
-      const m = state.master; if(m && state.ctx){ const t = state.ctx.currentTime;
+      const m = state.master; if(m){ const t = ctx().currentTime;
         m.gain.cancelScheduledValues(t); m.gain.setValueAtTime(m.gain.value, t);
         m.gain.linearRampToValueAtTime(0, t + .8); }
+    },
+    useBossFallback(){
+      if(!state.boss || !state.playing || state.fallbackBoss) return;
+      state.fallbackBoss = true;
+      state.step = 0;
+      state.nextT = ctx().currentTime;
+      retarget();
     },
     get playing(){ return state.playing; },
   };
 
-  window.addEventListener('sprachwelt-speaking', e=>{ state.talking = !!e.detail; retarget(); });
-  window.addEventListener('sprachwelt-mic',     e=>{ state.mic = !!e.detail; retarget(); });
-  window.addEventListener('sprachwelt-boss',    e=>{ state.boss = !!e.detail; retarget(); });
-  window.addEventListener('sprachwelt-mute',    e=>{ state.muted = !!e.detail; retarget(); });
+  window.addEventListener('sprachwelt-boss', e=>{
+    state.boss = !!e.detail;
+    state.fallbackBoss = false;
+    if(state.master) state.nextT = ctx().currentTime + .08;
+    retarget();
+  });
 
   window.Music = api;
 })();

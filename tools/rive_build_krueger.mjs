@@ -1,123 +1,124 @@
 #!/usr/bin/env node
-// Build Frau Krüger's full-emotion Rive scene spec.
-// Strategy (deterministic, mirrors the in-game compositor):
-//   - body = standing.svg (full body, neutral face) imported as-is
-//   - for each expression portrait: extract the labeled face FEATURES
-//     (eyes / eyebrows / mouth) and align them onto the body's face bbox
-//   - one Rive state per emotion sets exactly its feature parts visible
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+// Frau Krüger, fully animated in Rive.
+//   body  = the F13 standing drawing (assets/cast/baker/standing.svg → frag/krueger_standing.json)
+//   face  = a vector face rig drawn here: brows + mouth morph per emotion (path vertex keys),
+//           eyes with lids/irises, blush, anger flush, and emoji FX (💢 ❓ ❗ 💨 💦 ⛈)
+// State machine krueger_sm, three layers:
+//   Emotion  any --set<Emotion>--> state (180 ms crossfade)
+//   Talk     bool `talking` flaps the mouth on top of any emotion
+//   Blink    always-on blink loop
+// Run: node tools/rive_build_krueger.mjs   (writes assets/rive/specs/krueger.json + assets/rive/krueger.riv)
+import { k, hold, track, wobble, shake, newScene, writeSpec, compile, centeredImport, triggerLayer, cap } from './rive_lib.mjs';
+import { addKrueger, faceTracks, talkAnims, talkLayers, EMOTIONS, FEET } from './krueger_rig.mjs';
 
-const ROOT = 'assets/cast/baker/';
-const PARTS = 'assets/rive/parts/';
 const OUT_SPEC = 'assets/rive/specs/krueger.json';
-const EXPRS = ['happy', 'confused', 'surprised', 'sorry', 'thinking'];
-const FEATURE_GROUPS = {
-  eyes:  ['eye', 'iris', 'sclera', 'upper eyelid', 'eyelid'],
-  brows: ['eyebrow'],
-  mouth: ['mouth', 'lip', 'upper lip', 'lower lip'],
-};
+const OUT_RIV = 'assets/rive/krueger.riv';
+const D = 240;                       // every emotion loop is 4 s
+export { EMOTIONS };
 
-function parseShapes(svg) {
-  const out = [];
-  const re = /<!--([^>]+)-->\s*(<path[^>]*\/>)/g;
-  let m;
-  while ((m = re.exec(svg))) {
-    const label = m[1].trim().toLowerCase();
-    const tag = m[2];
-    const d = (tag.match(/d="([^"]*)"/) || [])[1] || '';
-    out.push({ label, tag, d });
+const scene = newScene({ name: 'krueger', width: 1024, height: 688 });
+const z = { value: 0 };
+const add = (sh) => { scene.shapes.push({ ...sh, z: z.value++ }); return sh.id; };
+const group = (g) => { scene.groups.push(g); return g.id; };
+
+// body + face rig (shared with the boss form); the rig pivots at her feet
+const RIG = FEET;
+addKrueger({ scene, add, group, z }, { id: 'rig', x: RIG.x, y: RIG.y });
+
+/* ---------- FX (emoji vectors, local to the rig so they follow her) ---------- */
+const A = (x, y) => ({ x: x - RIG.x, y: y - RIG.y });   // artboard → rig-local
+const fx = (id, spec, x, y, size, extra = {}) => { centeredImport(scene, { id, spec, parent: 'rig', ...A(x, y), size, opacity: 0, z: z.value, ...extra }); z.value += 1; };
+fx('fxVein', 'assets/rive/fx/anger-symbol.json', 556, 66, 30);
+fx('fxSteamR', 'assets/rive/fx/dashing-away.json', 566, 78, 34);
+fx('fxSteamL', 'assets/rive/fx/dashing-away.json', 462, 78, 34, { scaleX: -1 });
+fx('fxCloud', 'assets/rive/fx/cloud-with-lightning-and-rain.json', 596, 26, 48);
+fx('fxQuestion', 'assets/rive/fx/red-question-mark.json', 572, 46, 30);
+fx('fxBang', 'assets/rive/fx/red-exclamation-mark.json', 568, 40, 32);
+fx('fxSweat', 'assets/rive/fx/sweat-droplets.json', 558, 92, 18);
+fx('fxHmph', 'assets/rive/fx/dashing-away.json', 482, 110, 16, { scaleX: -1 });
+const FX = ['fxVein', 'fxSteamR', 'fxSteamL', 'fxCloud', 'fxQuestion', 'fxBang', 'fxSweat', 'fxHmph'];
+
+/* ---------- emotion animations ---------- */
+function rigMotion(e) {
+  switch (e) {
+    case 'happy': return [
+      track('rig', 'y', k([[0, 0], [12, -9, 'ease-out'], [24, 0, 'ease-in'], [36, -5, 'ease-out'], [48, 0, 'ease-in'], [D, 0]])),
+      track('rig', 'rotation', wobble(0, 1.6, D, 2))];
+    case 'surprised': return [
+      track('rig', 'y', k([[0, 0], [8, -12, 'ease-out'], [20, 0, 'ease-in'], [D, 0]])),
+      track('rig', 'scaleY', k([[0, 1], [8, 1.04, 'ease-out'], [20, 0.98, 'ease-in'], [30, 1, 'ease-out'], [D, 1]])),
+      track('rig', 'rotation', hold(0, D))];
+    case 'confused': return [track('rig', 'y', hold(0, D)), track('rig', 'rotation', k([[0, 0], [24, 2.6, 'ease-out'], [D, 2.6]]))];
+    case 'sorry': return [track('rig', 'y', k([[0, 0], [30, 3, 'ease-in-out'], [D, 3]])), track('rig', 'rotation', wobble(-1, 0.6, D)),
+      track('rig', 'scaleY', k([[0, 1], [30, 0.985, 'ease-in-out'], [D, 0.985]]))];
+    case 'thinking': return [track('rig', 'y', hold(0, D)), track('rig', 'rotation', wobble(0, 1.2, D))];
+    case 'annoyed': {   // impatient foot tapping + hip lean
+      const y = [[0, 0]];
+      for (let f = 30; f < D; f += 30) y.push([f - 6, -1.6, 'ease-out'], [f, 0, 'ease-in']);
+      y.push([D, 0]);
+      return [track('rig', 'y', k(y)), track('rig', 'rotation', k([[0, 0], [20, -1.8, 'ease-out'], [D, -1.8]]))];
+    }
+    case 'grumpy': return [track('rig', 'y', wobble(3, 1, D)), track('rig', 'rotation', hold(0, D)),
+      track('rig', 'scaleY', k([[0, 0.985], [120, 0.97, 'ease-in-out'], [D, 0.985, 'ease-in-out']]))];
+    case 'angry': return [track('rig', 'x', shake(0, 2.4, D, 4)), track('rig', 'y', hold(0, D)), track('rig', 'rotation', hold(0, D)),
+      track('rig', 'scaleX', hold(1.025, D)), track('rig', 'scaleY', hold(1.025, D))];
+    default: return [track('rig', 'y', wobble(0, -1.5, D)), track('rig', 'rotation', wobble(0, 0.5, D))];
   }
+}
+// every state keys the full rig transform so crossfades never leave a pose behind
+function withRigDefaults(list) {
+  const keyed = new Set(list.map((t) => t.property));
+  for (const [p, v] of [['x', 0], ['y', 0], ['rotation', 0], ['scaleX', 1], ['scaleY', 1]]) if (!keyed.has(p)) list.push(track('rig', p, hold(v, D)));
+  // motions are authored as offsets; keyframes are absolute positions of the rig (pivot at her feet)
+  for (const t of list) {
+    if (t.property === 'x' || t.property === 'y') {
+      const base = t.property === 'x' ? RIG.x : RIG.y;
+      t.keyframes = t.keyframes.map((kf) => ({ ...kf, value: kf.value + base }));
+    }
+  }
+  return list;
+}
+function fxTracks(e) {
+  const on = (id) => track(id, 'opacity', hold(1, D));
+  const t = {};
+  if (e === 'angry') {
+    t.fxVein = [track('fxVein', 'opacity', hold(1, D)), track('fxVein', 'scaleX', wobble(1, 0.18, D, 8)), track('fxVein', 'scaleY', wobble(1, 0.18, D, 8))];
+    for (const S of ['fxSteamR', 'fxSteamL']) {
+      const base = 78 - RIG.y;
+      const op = [], y = [];
+      for (let f = 0; f < D; f += 60) { const o = S === 'fxSteamL' ? 30 : 0; op.push([f + o, 0], [f + o + 12, 1], [f + o + 48, 0]); y.push([f + o, base], [f + o + 48, base - 26, 'ease-out']); }
+      t[S] = [track(S, 'opacity', k(op.filter(([f]) => f <= D))), track(S, 'y', k(y.filter(([f]) => f <= D)))];
+    }
+  }
+  if (e === 'grumpy') t.fxCloud = [on('fxCloud'), track('fxCloud', 'y', wobble(26 - RIG.y, 2.5, D, 2))];
+  if (e === 'confused') t.fxQuestion = [on('fxQuestion'), track('fxQuestion', 'rotation', wobble(0, 10, D, 2))];
+  if (e === 'surprised') t.fxBang = [track('fxBang', 'opacity', k([[0, 0], [6, 1], [D, 1]])),
+    track('fxBang', 'scaleX', k([[0, 0.2], [10, 1.25, 'ease-out'], [18, 1, 'ease-in-out'], [D, 1]])),
+    track('fxBang', 'scaleY', k([[0, 0.2], [10, 1.25, 'ease-out'], [18, 1, 'ease-in-out'], [D, 1]]))];
+  if (e === 'sorry') t.fxSweat = [on('fxSweat'), track('fxSweat', 'y', k([[0, 88 - RIG.y], [D, 100 - RIG.y, 'ease-in']]))];
+  if (e === 'annoyed') t.fxHmph = [track('fxHmph', 'opacity', k([[0, 0], [70, 0], [78, 1], [110, 0], [190, 0], [198, 1], [230, 0], [D, 0]])),
+    track('fxHmph', 'x', k([[0, 482 - RIG.x], [78, 482 - RIG.x], [110, 470 - RIG.x, 'ease-out'], [198, 482 - RIG.x], [230, 470 - RIG.x, 'ease-out'], [D, 470 - RIG.x]]))];
+  const out = [];
+  for (const id of FX) out.push(...(t[id] || [track(id, 'opacity', hold(0, D))]));
   return out;
 }
 
-function bboxOf(shapes) {
-  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-  for (const s of shapes) {
-    const nums = (s.d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-    for (let i = 0; i + 1 < nums.length; i += 2) {
-      const x = nums[i], y = nums[i + 1];
-      if (x < minX) minX = x; if (x > maxX) maxX = x;
-      if (y < minY) minY = y; if (y > maxY) maxY = y;
-    }
-  }
-  if (minX === 1e9) return null;
-  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+for (const e of EMOTIONS) {
+  scene.animations.push({ name: e, fps: 60, duration: D, loop: 'loop', tracks: [...withRigDefaults(rigMotion(e)), ...faceTracks(e, D), ...fxTracks(e)] });
 }
 
-const svg = (paths) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 688"><g fill="#000000" stroke="none">${paths.join('')}</g></svg>`;
+/* ---------- talk + blink ---------- */
+scene.animations.push(...talkAnims());
 
-mkdirSync(PARTS, { recursive: true });
-
-const bodySvg = readFileSync(ROOT + 'standing.svg', 'utf8');
-const bodyShapes = parseShapes(bodySvg);
-const bodyFace = bboxOf(bodyShapes.filter((s) => s.label === 'face'));
-if (!bodyFace) { console.error('no face label in standing.svg'); process.exit(1); }
-console.log('body face bbox', JSON.stringify(bodyFace));
-
-// collect part shapes per expression
-const partFiles = [];   // {expr, group, path}
-for (const expr of EXPRS) {
-  const shapes = parseShapes(readFileSync(ROOT + expr + '.svg', 'utf8'));
-  const exprFace = bboxOf(shapes.filter((s) => s.label === 'face'));
-  if (!exprFace) { console.log('skip', expr, '(no face bbox)'); continue; }
-  const as = bodyFace.w / exprFace.w;   // align scale: expression -> body face space
-  console.log(expr, 'face', JSON.stringify(exprFace), 'scale', as.toFixed(3));
-  for (const [group, labels] of Object.entries(FEATURE_GROUPS)) {
-    const parts = shapes.filter((s) => labels.includes(s.label));
-    if (!parts.length) { console.log('  missing', group); continue; }
-    const file = `${PARTS}k_${expr}_${group}.svg`;
-    writeFileSync(file, svg(parts.map((p) => p.tag)));
-    partFiles.push({ expr, group, file, align: as, ec: exprFace });
-  }
-}
-
-// body import keeps its own transform; part imports map expression space onto body face space
-const B = { x: 42, y: 27, s: 0.92 };   // body import transform (feet fully in frame)
-const imports = [
-  { spec: 'assets/rive/frag/krueger_standing.json', x: B.x, y: B.y, scale: B.s },
-];
-for (const p of partFiles) {
-  const s = p.align * B.s;
-  const x = (bodyFace.cx - p.align * p.ec.cx) * B.s + B.x;
-  const y = (bodyFace.cy - p.align * p.ec.cy) * B.s + B.y;
-  imports.push({ spec: p.file, x: +x.toFixed(1), y: +y.toFixed(1), scale: +s.toFixed(4) });
-  p.import = { x: +x.toFixed(1), y: +y.toFixed(1), scale: +s.toFixed(4) };
-}
-
-const wrapperId = (spec) => spec.split('/').pop().replace(/\.(svg|json)$/, '');
-const allPartWrappers = partFiles.map((p) => wrapperId(p.file));
-const stateNames = ['neutral', ...EXPRS];
-
-const animations = stateNames.map((state) => {
-  const tracks = [
-    { target: 'krueger_standing', property: 'y',
-      keyframes: [{ frame: 0, value: 0 }, { frame: 120, value: 7, easing: 'ease-in-out' }, { frame: 240, value: 0, easing: 'ease-in-out' }] },
-    { target: 'krueger_standing', property: 'rotation',
-      keyframes: [{ frame: 0, value: 0 }, { frame: 120, value: 0.6, easing: 'ease-in-out' }, { frame: 240, value: 0, easing: 'ease-in-out' }] },
-  ];
-  for (const w of allPartWrappers) {
-    const on = w.startsWith('k_' + state + '_') ? 1 : 0;
-    tracks.push({ target: w, property: 'opacity',
-      keyframes: [{ frame: 0, value: on }, { frame: 240, value: on }] });
-  }
-  return { name: state, fps: 60, duration: 240, loop: 'loop', tracks };
-});
-
-const inputs = stateNames.map((s) => ({ name: 'set' + s[0].toUpperCase() + s.slice(1), type: 'trigger' }));
-const transitions = [{ from: 'entry', to: 'neutral' }];
-for (const a of stateNames) {
-  for (const b of stateNames) {
-    if (a !== b) transitions.push({ from: a, to: b, condition: { input: 'set' + b[0].toUpperCase() + b.slice(1) } });
-  }
-}
-
-const spec = {
-  artboard: { name: 'krueger', width: 1024, height: 688 },
-  imports,
-  animations,
-  stateMachine: { name: 'krueger_sm', inputs, states: stateNames.map((s) => ({ name: s, animation: s })), transitions },
+scene.stateMachine = {
+  name: 'krueger_sm',
+  inputs: [...EMOTIONS.map((e) => ({ name: 'set' + cap(e), type: 'trigger' })), { name: 'talking', type: 'bool' }],
+  layers: [
+    triggerLayer('Emotion', EMOTIONS, 180),
+    ...talkLayers(),
+  ],
 };
-writeFileSync(OUT_SPEC, JSON.stringify(spec, null, 1));
-console.log('wrote', OUT_SPEC, '| parts:', partFiles.length, '| wrappers:', allPartWrappers.length);
-console.log('part files:', partFiles.map((p) => p.file).join(', '));
+
+writeSpec(OUT_SPEC, scene);
+console.log('wrote', OUT_SPEC, '| shapes', scene.shapes.length, '| imports', scene.imports.length, '| anims', scene.animations.length);
+if (!process.argv.includes('--spec-only')) process.exit(compile(OUT_SPEC, OUT_RIV, 0.5) ? 0 : 1);

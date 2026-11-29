@@ -4,18 +4,28 @@
    - Every step is worth 1.0 mastery in each skill it trains.
        first-try correct            → 1.0 mastery, 10 XP + combo bonus (2 XP per combo level above 1, max +10)
        correct after ≥1 mistake      → 0.4 mastery,  4 XP, combo resets
-       each wrong attempt            → −1 heart, error counted for each of the step's skills, grammar point added to review
+       each mistake costs health (100 HP), by how bad it is:
+         silly / off-topic (off-menu item, English, nonsense)  → −20 HP
+         wrong answer (wrong choice, didn't understand)        → −25 HP
+         grammar mistake (the step trains grammar)             → −34 HP
+         small talk (she is busy: weather, how are you, chit-chat) → −20 HP
+         keeping her waiting (no answer for a long time)       → −10 HP
+       Rule of thumb: anything that gets a negative or sarcastic reaction from her costs health.
+       the error is counted for each of the step's skills and its grammar point is added to review
    - Skill bar = earned mastery ÷ possible mastery for that skill in this lesson (demonstrated, not attempted).
-   - Boss: each phase won +15 XP, victory +25 XP and +2 hearts (max 5). A boss loss is recorded.
+   - Boss: each phase won +15 XP, victory +25 XP and +50 HP. A boss loss is recorded (HP refilled to at least 60).
    - Stars (needs every quest complete; completion always gives at least 1):
        accuracy = first-try-correct steps ÷ total steps
        ★★★  accuracy ≥ 0.80 and no boss losses
        ★★   accuracy ≥ 0.50 and at most 1 boss loss
        ★    otherwise
-   - Boss trigger: 3 errors in the same skill within a lesson (once per skill), or hearts reaching 0. */
+   - Boss trigger: the 3rd mistake since the last boss (three grammar mistakes also empty the bar, HP 0).
+     After every boss the mistake count starts again. */
 (function(root){
   const SKILLS = ['grammar','listening','speaking','vocab'];
-  const MAX_HEARTS = 5;
+  const MAX_HP = 100;
+  const MAX_MISTAKES = 3;
+  const COST = {silly:20, smalltalk:20, waiting:10, wrong:25, grammar:34};
   const MAX_HINTS = 2;
   const HINT_COST = 3;
 
@@ -23,7 +33,7 @@
     const possible = Object.fromEntries(SKILLS.map(s=>[s,0]));
     lesson.quests.forEach(q=>q.steps.forEach(st=>(st.skills||[]).forEach(s=>possible[s]+=1)));
     return {
-      hearts: MAX_HEARTS, xp: 0, combo: 0, bestCombo: 0, hintsUsed: 0,
+      hp: MAX_HP, mistakes: 0, xp: 0, combo: 0, bestCombo: 0, hintsUsed: 0,
       steps: {},                       // stepId -> {wrong, done, firstTry}
       earned: Object.fromEntries(SKILLS.map(s=>[s,0])), possible,
       errors: Object.fromEntries(SKILLS.map(s=>[s,0])),
@@ -42,15 +52,34 @@
     return true;
   }
 
-  function wrong(run, step, pointId){
+  // how bad a mistake is: 'silly' (deviation), 'grammar' (a grammar step with a known rule), else 'wrong'
+  function mistakeKind(step, pointId, kind){
+    if(kind === 'small_talk' || kind === 'smalltalk' || kind === 'smallTalk') return 'smalltalk';
+    if(kind === 'waiting') return 'waiting';
+    if(kind === 'deviation' || kind === 'silly') return 'silly';
+    if((step.skills||[]).includes('grammar') && (pointId || step.point)) return 'grammar';
+    return 'wrong';
+  }
+  // a loss outside a lesson step (small talk, waiting, sarcasm in live talk, off-menu request): {cost, kind}
+  function penalize(run, kind){
+    const k = COST[kind] ? kind : mistakeKind({}, null, kind), cost = COST[k];
+    run.hp = Math.max(0, run.hp - cost);
+    run.mistakes++;
+    run.combo = 0;
+    return {cost, kind:k};
+  }
+  // returns {cost, kind}
+  function wrong(run, step, pointId, kind){
     const s = run.steps[step.id] || (run.steps[step.id] = {wrong:0, done:false});
     s.wrong++;
-    run.hearts = Math.max(0, run.hearts-1);
+    const k = mistakeKind(step, pointId, kind), cost = COST[k];
+    run.hp = Math.max(0, run.hp - cost);
+    run.mistakes++;
     run.combo = 0;
     (step.skills||[]).forEach(k=>run.errors[k]++);
     const p = pointId || step.point;
     if(p && !run.review.includes(p)) run.review.push(p);
-    return run;
+    return {cost, kind:k};
   }
 
   function correct(run, step){
@@ -69,16 +98,17 @@
 
   // which boss to start, if any: returns {reason, skill} or null
   function bossCheck(run){
-    if(run.hearts === 0) return {reason:'hearts', skill: topErrorSkill(run)};
-    for(const k of SKILLS){ if(run.errors[k] >= 3 && !run.bossTriggered[k]) return {reason:'errors', skill:k}; }
+    if(run.hp <= 0) return {reason:'hp', skill: topErrorSkill(run)};
+    if(run.mistakes >= MAX_MISTAKES) return {reason:'mistakes', skill: topErrorSkill(run)};
     return null;
   }
   function topErrorSkill(run){ return SKILLS.reduce((a,b)=>run.errors[b]>run.errors[a]?b:a, 'grammar'); }
 
   function bossPhaseWon(run){ run.xp += 15; }
   function bossResult(run, won){
-    if(won){ run.bossWins++; run.xp += 25; run.hearts = Math.min(MAX_HEARTS, run.hearts+2); }
-    else { run.bossLosses++; run.hearts = Math.max(run.hearts, 3); }   // never trap a learner at 0 hearts
+    run.mistakes = 0;   // a fresh countdown to the next boss
+    if(won){ run.bossWins++; run.xp += 25; run.hp = Math.min(MAX_HP, run.hp + 50); }
+    else { run.bossLosses++; run.hp = Math.max(run.hp, 60); }   // never trap a learner at 0 HP
   }
 
   function mastery(run){
@@ -157,6 +187,6 @@
     return null;
   }
 
-  const api = {SKILLS, MAX_HEARTS, MAX_HINTS, HINT_COST, hesitation, hesitationCount, detectLanguage, newRun, useHint, wrong, correct, bossCheck, bossPhaseWon, bossResult, mastery, stars, accuracy, norm, checkFree};
+  const api = {SKILLS, MAX_HP, MAX_MISTAKES, COST, MAX_HINTS, HINT_COST, hesitation, hesitationCount, detectLanguage, newRun, useHint, mistakeKind, penalize, wrong, correct, bossCheck, bossPhaseWon, bossResult, mastery, stars, accuracy, norm, checkFree};
   if(typeof module !== 'undefined') module.exports = api; else root.Scoring = api;
 })(this);

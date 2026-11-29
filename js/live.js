@@ -24,7 +24,7 @@
   ];
   const AVOID = [{id:'kuchen', label:'Kuchen', words:['kuchen']}];
 
-  const EXPR = {neutral:'neutral', happy:'happy', amused:'happy', annoyed:'confused', angry:'confused', furious:'confused', surprised:'surprised', sorry:'sorry', thinking:'thinking'};
+  const EXPR = {neutral:'neutral', happy:'happy', amused:'happy', confused:'confused', annoyed:'annoyed', grumpy:'grumpy', angry:'angry', furious:'angry', surprised:'surprised', sorry:'sorry', thinking:'thinking'};
 
   function systemInstruction(){
     const L = window.LESSON_DE_A2_BAKERY, cast = window.Cast;
@@ -42,8 +42,10 @@
       `Rules for your actions (always call the function, then speak):`,
       `- Whenever you hand over anything a bakery sells (also coffee, latte, croissant…), call serve_item. Say so if it is not on Jonas' list ("Das steht aber nicht auf dem Zettel, oder?"), but sell it anyway.`,
       `- If the customer asks for something no bakery would ever have (an elephant, a car, a pizza, eggs, a phone…), call reject_item and answer with ONE short, sarcastic, slightly angry sentence. Each time you get a bit angrier.`,
-      `- When your mood changes, call set_emotion (neutral, happy, amused, annoyed, angry, furious, surprised, sorry, thinking).`,
+      `- When your mood changes, call set_emotion (neutral, happy, amused, confused, annoyed, grumpy, angry, furious, surprised, sorry, thinking).`,
       `- When the customer makes a clear grammar mistake, call note_grammar_mistake, and hint the correct form in character (e.g. "Einen Kaffee, meinen Sie wohl.").`,
+      `IMPATIENCE: you are busy, there is a queue, you want this sale done fast. Push to finish ("Und? Was noch?", "Schnell, bitte."). Small talk (how are you, weather, your family, your day) annoys you: cut it short, sarcastic, and ask for the order.`,
+      `- Whenever your reply is negative, sarcastic, impatient or a refusal for any other reason (small talk, English, nonsense, rudeness, dawdling), call lose_patience with the reason. The customer loses health for it, so be honest but fair.`,
       `- When everything on Jonas' note has been served, call list_complete, tell the total and say goodbye.`,
       `Start by greeting the customer briefly, like a busy baker would.`,
     ].join('\n');
@@ -64,6 +66,10 @@
     {name:'set_emotion', description:'Change your facial expression / mood.',
      parameters:{type:'OBJECT', properties:{
        emotion:{type:'STRING', enum:Object.keys(EXPR)}, intensity:{type:'NUMBER', description:'0 to 1'}}, required:['emotion']}},
+    {name:'lose_patience', description:'Your reply is negative, sarcastic or impatient because of what the customer did. They lose health.',
+     parameters:{type:'OBJECT', properties:{
+       reason:{type:'STRING', enum:['small_talk','silly','english','rude','dawdling','other']},
+       why_english:{type:'STRING', description:'a few English words shown to the learner, e.g. "no time for chit-chat"'}}, required:['reason']}},
     {name:'note_grammar_mistake', description:'The customer made a clear grammar mistake.',
      parameters:{type:'OBJECT', properties:{
        mistake:{type:'STRING'}, correction:{type:'STRING'}, explanation_english:{type:'STRING'}}, required:['mistake','correction']}},
@@ -140,7 +146,7 @@
       this.ws.onerror = () => this.status('Connection error.');
       this.renderList(); this.toggleUI(true);
     }
-    stop(){ try{ this.ws?.close(1000); }catch(e){} this.stopMic(); this.flush(); window.dispatchEvent(new CustomEvent('sprachwelt-mic', {detail:false})); }
+    stop(){ try{ this.ws?.close(1000); }catch(e){} this.stopMic(); this.flush(); }
 
     async onMessage(m){
       if(m.setupComplete){
@@ -185,7 +191,14 @@
       const sc = this.scene, sm = sc?.stageManager;
       if(name === 'set_emotion'){
         sc?.express?.('krueger', EXPR[a.emotion] || 'neutral');
+        // a cross face means she is reacting negatively: that costs health (charged once per turn)
+        if(['annoyed','grumpy','angry','furious'].includes(a.emotion)) window.GameHealth?.negative('silly', 'Frau Krüger is annoyed');
         return {ok:true};
+      }
+      if(name === 'lose_patience'){
+        const r = a.reason === 'small_talk' ? 'small_talk' : a.reason === 'dawdling' ? 'waiting' : 'silly';
+        const charged = window.GameHealth?.negative(r, a.why_english || {small_talk:'no time for chit-chat', english:'speak German', rude:'rude', dawdling:'you kept her waiting'}[a.reason] || 'she is annoyed');
+        return {ok:true, charged: !!charged};
       }
       if(name === 'serve_item'){
         const qty = Math.max(1, Math.round(Number(a.quantity) || 1));
@@ -205,12 +218,14 @@
       }
       if(name === 'reject_item'){
         this.patience = Math.max(0, this.patience - 15);
-        sc?.express?.('krueger', 'confused');
+        sc?.express?.('krueger', 'annoyed');
+        window.GameHealth?.negative('silly', `${a.item}? Not in a bakery.`);
         window.Game?.addXp?.(-REJECT_PENALTY, `${a.item}? Not in a bakery.`);
         (window.RejectBubble ? RejectBubble.show(a.item, a.item_english, a.emoji) : this.rejectBubble(a.item, a.item_english));
         return {ok:true, your_patience: this.patience};
       }
       if(name === 'note_grammar_mistake'){
+        window.GameHealth?.negative('grammar', 'grammar');
         const box = $('#liveReview'); if(box){ const li = document.createElement('li'); li.textContent = `„${a.mistake}“ → „${a.correction}“${a.explanation_english ? ' — ' + a.explanation_english : ''}`; box.append(li); box.parentElement.hidden = false; }
         return {ok:true};
       }
@@ -265,28 +280,41 @@
       src.connect(this.proc); this.proc.connect(this.micCtx.destination);
       window.dispatchEvent(new CustomEvent('sprachwelt-mic', {detail:true}));
     }
-    stopMic(){ try{ this.proc?.disconnect(); this.micStream?.getTracks().forEach(t=>t.stop()); this.micCtx?.close(); }catch(e){} this.proc = null; }
+    stopMic(){
+      try{ this.proc?.disconnect(); this.micStream?.getTracks().forEach(t=>t.stop()); this.micCtx?.close(); }catch(e){}
+      this.proc = null;
+      window.dispatchEvent(new CustomEvent('sprachwelt-mic', {detail:false}));
+    }
 
     /* ---------- her voice down ---------- */
     play(data){
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if(!this.outCtx){ this.outCtx = new AC({sampleRate: 24000}); this.nextAt = 0; }
+      if(!this.outCtx){ this.outCtx = window.GameAudio?.context(); this.nextAt = 0; }
+      if(!this.outCtx || window.Voice?.isMuted()) return;
+      GameAudio.unlock();
       const i16 = new Int16Array(unb64(data)), f32 = new Float32Array(i16.length);
       for(let i=0;i<i16.length;i++) f32[i] = i16[i] / 0x8000;
       const buf = this.outCtx.createBuffer(1, f32.length, 24000); buf.copyToChannel(f32, 0);
-      const src = this.outCtx.createBufferSource(); src.buffer = buf; src.connect(this.outCtx.destination);
+      const src = this.outCtx.createBufferSource(); src.buffer = buf; src.connect(GameAudio.bus('dialogue'));
       const at = Math.max(this.outCtx.currentTime + 0.02, this.nextAt);
       src.start(at); this.nextAt = at + buf.duration;
       this.playing.add(src);
       if(this.playing.size === 1){ this.krueger?.rig?.talk(0); window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:true})); }
-      src.onended = () => { this.playing.delete(src); if(!this.playing.size){ this.krueger?.rig?.stopTalk(); window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:false})); } };
+      src.onended = () => { src.disconnect(); if(this.playing.delete(src) && !this.playing.size){ this.krueger?.rig?.stopTalk(); window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:false})); } };
     }
-    flush(){ this.playing.forEach(s=>{ try{ s.stop(); }catch(e){} }); this.playing.clear(); if(this.outCtx) this.nextAt = this.outCtx.currentTime; this.krueger?.rig?.stopTalk(); }
+    flush(){
+      const hadSpeech = this.playing.size > 0;
+      this.playing.forEach(s=>{ try{ s.stop(); }catch(e){} });
+      this.playing.clear();
+      if(this.outCtx) this.nextAt = this.outCtx.currentTime;
+      this.krueger?.rig?.stopTalk();
+      if(hadSpeech) window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:false}));
+    }
 
     toggleUI(on){ const b = $('#liveBtn'); if(b){ b.textContent = on ? '■ End live talk' : '🎙 Talk live with Frau Krüger'; b.classList.toggle('on', on); } }
   }
 
   const live = new LiveTalk();
+  window.addEventListener('sprachwelt-mute', event=>{ if(event.detail) live.flush(); });
   window.LiveTalk = live;
   document.addEventListener('DOMContentLoaded', init); if(document.readyState !== 'loading') init();
   function init(){

@@ -166,6 +166,10 @@ MOODS = {
     "boss": {"temp": 1.2, "padding_bonus": -0.8},
     "happy": {"temp": 1.05, "padding_bonus": 0.2},
     "sad": {"temp": 0.8, "padding_bonus": 0.6},
+    # her annoyance without a prompt-able voice: faster, more clipped delivery with every mistake
+    "annoyed1": {"temp": 1.05, "padding_bonus": -0.25},
+    "annoyed2": {"temp": 1.1, "padding_bonus": -0.5},
+    "annoyed3": {"temp": 1.15, "padding_bonus": -0.75},
 }
 
 def gradium_tts(text, who, mood=""):
@@ -278,14 +282,13 @@ ELEVEN_BASE = safe_upstream(env_any("ELEVENLABS_BASE_URL", default="https://api.
                             {"api.elevenlabs.io", "api.us.elevenlabs.io", "api.eu.residency.elevenlabs.io"})
 
 # anger ladder: level 0 = first line of the fight, +1 for every mistake (capped at 4)
-# lower stability = wider emotional range; higher style = stronger delivery; a bit faster when furious.
-# v3 reads [bracket] audio cues in the text; the words themselves also get more forceful.
+# v3 uses discrete stability values and interprets inline delivery tags.
 ANGER = [
-    {"tags": "[annoyed]",                    "stability": 0.5, "style": 0.25, "speed": 1.00},
-    {"tags": "[angry]",                      "stability": 0.4, "style": 0.45, "speed": 1.03},
-    {"tags": "[angry] [shouting]",           "stability": 0.3, "style": 0.65, "speed": 1.06},
-    {"tags": "[furious] [shouting]",         "stability": 0.15, "style": 0.85, "speed": 1.10},
-    {"tags": "[furious] [shouting] [roars]", "stability": 0.0, "style": 1.0,  "speed": 1.15},
+    {"tags": "[angry]",          "stability": 0.5, "style": 0.45, "speed": 1.00},
+    {"tags": "[angry] [shouts]", "stability": 0.5, "style": 0.60, "speed": 1.02},
+    {"tags": "[furious] [shouts]", "stability": 0.0, "style": 0.75, "speed": 1.04},
+    {"tags": "[furious] [shouts]", "stability": 0.0, "style": 0.90, "speed": 1.06},
+    {"tags": "[furious] [shouts]", "stability": 0.0, "style": 1.00, "speed": 1.07},
 ]
 eleven_cache, eleven_lock, eleven_voice_cache = {}, threading.Lock(), {}
 
@@ -308,9 +311,8 @@ def eleven_voice_id():
 
 def intensify(text, level):
     t = text.strip()
-    if level >= 2: t = t.replace(".", "!")
-    if level >= 3 and not t.endswith("!"): t = t.rstrip("?") + "!"
-    if level >= 4: t = t.replace("!", "!!")
+    if level >= 2 and not t.endswith(("!", "?")):
+        t = t.rstrip(".") + "!"
     return t
 
 def _eleven_boss(text, level):
@@ -318,21 +320,19 @@ def _eleven_boss(text, level):
     a = ANGER[level]
     voice = eleven_voice_id()
     model = ELEVEN_MODEL
-    spoken = (a["tags"] + " " if model.startswith("eleven_v") else "") + intensify(text, level)
+    expressive = model.startswith(("eleven_v3", "eleven_v4"))
     settings = {"stability": a["stability"], "similarity_boost": 0.75, "style": a["style"], "use_speaker_boost": True, "speed": a["speed"]}
-    body = {"text": spoken, "model_id": model, "voice_settings": settings}
+    spoken = intensify(text, level)
+    body = {"text": f'{a["tags"]} {spoken}' if expressive else spoken, "model_id": model,
+            "language_code": "de", "voice_settings": {"stability": a["stability"]} if expressive else settings}
     path = f"/v1/text-to-speech/{urllib.parse.quote(voice)}?output_format=mp3_44100_128"
     try:
         with eleven_req("POST", path, body, accept="audio/mpeg") as r: return r.read()
     except urllib.error.HTTPError as e:
         if e.code not in (400, 422): raise
-        # some models only accept stability 0.0 / 0.5 / 1.0, or no style: retry with safe settings, then the v2 model
-        safe = dict(settings, stability=min((0.0, 0.5, 1.0), key=lambda v: abs(v - a["stability"])))
-        try:
-            with eleven_req("POST", path, dict(body, voice_settings=safe), accept="audio/mpeg") as r: return r.read()
-        except urllib.error.HTTPError:
-            v2 = {"text": intensify(text, level), "model_id": "eleven_multilingual_v2", "voice_settings": dict(settings, speed=min(a["speed"], 1.1))}
-            with eleven_req("POST", path, v2, accept="audio/mpeg") as r: return r.read()
+        if model == "eleven_multilingual_v2": raise
+        v2 = dict(body, text=spoken, model_id="eleven_multilingual_v2", voice_settings=settings)
+        with eleven_req("POST", path, v2, accept="audio/mpeg") as r: return r.read()
 
 def eleven_boss(text, level):
     key = (text, int(level))
@@ -348,14 +348,15 @@ CONVERSE_SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "reply":     {"type": "STRING", "description": "what the character says: very simple German, like to a 5-year-old, max 2 sentences of max 6 words"},
-        "emotion":   {"type": "STRING", "enum": ["neutral", "happy", "amused", "annoyed", "angry", "surprised", "sorry", "thinking"]},
+        "emotion":   {"type": "STRING", "enum": ["neutral", "happy", "amused", "confused", "annoyed", "grumpy", "angry", "surprised", "sorry", "thinking"]},
         "intensity": {"type": "NUMBER", "description": "0.0 calm … 1.0 extreme"},
         "judgement": {"type": "OBJECT", "properties": {
             "answersTask":   {"type": "BOOLEAN", "description": "the learner did what the current task asks"},
             "sensible":      {"type": "BOOLEAN", "description": "a real person could reasonably say this here (even if not the task)"},
             "grammarIssue":  {"type": "STRING", "description": "short English note on the main grammar mistake, or empty"},
-            "category":      {"type": "STRING", "enum": ["correct", "on_topic", "grammar", "silly", "rude", "off_topic", "english", "unclear"]},
-        }, "required": ["answersTask", "sensible", "grammarIssue", "category"]},
+            "category":      {"type": "STRING", "enum": ["correct", "on_topic", "grammar", "small_talk", "silly", "rude", "off_topic", "english", "unclear"]},
+            "negative":      {"type": "BOOLEAN", "description": "true if your reply is negative, sarcastic, impatient, annoyed or a refusal (the learner loses health for it); false only if it is plainly friendly or neutral"},
+        }, "required": ["answersTask", "sensible", "grammarIssue", "category", "negative"]},
         "patienceDelta": {"type": "NUMBER", "description": "-30 … +15: how this turn changes the character's patience"},
         "item":      {"type": "STRING", "description": "an object the learner asked for or mentioned that should appear on the counter, in German, or empty"},
         "itemEnglish": {"type": "STRING", "description": "English description of that object for drawing, or empty"},
@@ -374,6 +375,12 @@ CONVERSE_SYSTEM = (
     "If the learner made a grammar mistake but meant something sensible, react to the meaning and hint at the mistake in character. "
     "If they asked for something the place would have, it is fine; if not, react with surprise or sarcasm, never cruelty. "
     "In a boss fight the character is furious and sarcastic, no polite fillers, but still never insulting or vulgar. "
+    "IMPATIENCE (Frau Krüger): she is busy, there is a queue behind the customer, and she wants this sale done fast. "
+    "She pushes to finish: after anything that is not the order, steer straight back to it ('Und? Was noch?', 'Schnell, bitte.'). "
+    "Small talk (how are you, the weather, her family, her day, her hobbies, chit-chat questions) annoys her: cut it short with a dry, "
+    "sarcastic line and ask for the order; category small_talk, emotion annoyed or grumpy, negative true. "
+    "The more mistakes the learner already made (see 'event' and patience), the shorter and crosser she gets. "
+    "Set judgement.negative honestly: true whenever your reply is sarcastic, impatient, annoyed or a refusal. "
     "Judge honestly in 'judgement'. Use only the allowed emotions. "
     + "LANGUAGE RULE (most important): talk like you are talking to a 5-year-old child. Very simple German only: at most 6 words per sentence, at most 2 sentences. Only the most common everyday words (ja, nein, gut, Brot, haben, wollen, das, hier…). Present tense only. No subordinate clauses, no idioms, no slang, no rare words, no long compound words. Say things directly. PERSONALITY stays: you are busy and impatient, you hate wasted time, and you are dry, sarcastic and funny. If the request is absurd, make a short sarcastic joke in those simple words, e.g. 'Ein Bär? Hier? Ich bin kein Zoo.' or 'Ein Auto? Es passt nicht in die Tüte.' If they waste time: 'Schnell, bitte. Ich habe Kunden.' Funny but never mean."
 )
@@ -427,45 +434,91 @@ def gradium_boss(text, anger):
 # ---------- Boss voice provider switch ----------
 # BOSS_VOICE_PROVIDER = gemini (default) | gradium | elevenlabs
 #   gemini     → Gemini TTS, elderly woman's voice, anger directed in plain language per level
-#   gradium    → Gradium "Angry Matriarch" voice, anger via pacing + browser pitch/volume boost
+#   gradium    → Gradium "Angry Matriarch" voice, anger via pacing
 #   elevenlabs → ElevenLabs voice (agent's voice or ELEVENLABS_VOICE_ID), anger via voice settings + audio tags
 BOSS_VOICE_PROVIDER = env_any("BOSS_VOICE_PROVIDER", default="gemini").lower()
 GEMINI_TTS_MODEL = env_any("GEMINI_TTS_MODEL", default="gemini-3.8-flash-tts")
 GEMINI_TTS_VOICE = env_any("GEMINI_TTS_VOICE", default="Gacrux")      # a mature female prebuilt voice
 GEMINI_ANGER = [
-    "a stern elderly German woman, a baker, mildly annoyed and impatient",
-    "a stern elderly German woman, clearly irritated, sharp and cold",
-    "an elderly German woman who is angry and raising her voice",
-    "an elderly German woman who is furious and shouting",
-    "an elderly German woman who is absolutely enraged, yelling at the top of her lungs",
+    "Angry female action-game boss, low and coiled, with punchy stressed syllables and clear German.",
+    "A sharp, explosive bark with a rising pitch and fiercely playful energy. Clear German.",
+    "Furious, full-chested battle shout with a bright, gritty edge and crisp German consonants.",
+    "A huge, rising battle yell from the chest, then fiercely punched-out German words. Go all out.",
+    "A full-throttle power-up yell, surging from low grit into a fearless, ringing belt. Keep the German words clear.",
 ]
 
 def _pcm_to_wav(pcm, rate=24000):
     import struct
     return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
 
-def _gemini_boss(text, anger):
+def _gemini_tts(text, style, timeout=20):
+    """Gemini TTS with a plain-language delivery prompt ("director's notes")."""
     import base64
-    anger = max(0, min(int(anger), 4))
-    # "director's notes" format: the model acts the style but only speaks the transcript (tested: a plain
-    # "Say …:" prefix gets read aloud, and system instructions are not allowed for TTS models)
-    prompt = "### DIRECTOR'S NOTES" + chr(10) + f"Voice: {GEMINI_ANGER[anger]}. Speak German." + chr(10) + chr(10) + "### TRANSCRIPT" + chr(10) + intensify(text, anger)
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
-                       "generationConfig": {"responseModalities": ["AUDIO"],
-                                            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": GEMINI_TTS_VOICE}}}}}).encode()
-    req = urllib.request.Request(f"{GEMINI_BASE}/models/{urllib.parse.quote(GEMINI_TTS_MODEL)}:generateContent", body,
-                                 {"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=40) as r:
-        d = json.load(r)
-    part = d["candidates"][0]["content"]["parts"][0]["inlineData"]
+    headers = {"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"}
+    if GEMINI_TTS_MODEL.startswith("gemini-3.8"):
+        body = {
+            "model": GEMINI_TTS_MODEL,
+            "input": [{"type": "user_input", "content": [{
+                "type": "text", "text": text,
+                "annotations": [{"type": "speech_metadata", "style": style}],
+            }]}],
+            "response_format": {"type": "audio"},
+            "generation_config": {"speech_config": [{"voice": GEMINI_TTS_VOICE}]},
+        }
+        req = urllib.request.Request(f"{GEMINI_BASE}/interactions", json.dumps(body).encode(), headers)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.load(r)
+        audio_parts = [part for step in data.get("steps", []) if step.get("type") == "model_output"
+                       for part in step.get("content", []) if part.get("type") == "audio"]
+        if not audio_parts: raise RuntimeError("Gemini returned no boss audio")
+        part = audio_parts[-1]
+    else:
+        prompt = f"### DIRECTOR'S NOTES\n{style}\n\n### TRANSCRIPT\n{text}"
+        body = {"contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseModalities": ["AUDIO"],
+                                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": GEMINI_TTS_VOICE}}}}}
+        req = urllib.request.Request(f"{GEMINI_BASE}/models/{urllib.parse.quote(GEMINI_TTS_MODEL)}:generateContent",
+                                     json.dumps(body).encode(), headers)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            part = json.load(r)["candidates"][0]["content"]["parts"][0]["inlineData"]
     audio = base64.b64decode(part["data"])
-    mime = part.get("mimeType", "")
-    if "wav" in mime: return audio
+    mime = part.get("mime_type", part.get("mimeType", ""))
+    if audio.startswith(b"RIFF") or "wav" in mime: return audio
     rate = 24000
     if "rate=" in mime:
         try: rate = int(mime.split("rate=")[1].split(";")[0])
         except ValueError: pass
     return _pcm_to_wav(audio, rate)                       # raw PCM (audio/L16) → playable WAV
+
+def _gemini_boss(text, anger):
+    return _gemini_tts(text, GEMINI_ANGER[max(0, min(int(anger), 4))])
+
+# ---------- Frau Krüger's lesson voice: prompted annoyance ----------
+# Every mistake since the last boss raises her annoyance (0 → 3; the 3rd mistake starts the boss fight).
+# Gemini TTS takes the delivery as plain language, so the same older woman's voice sounds more fed up each time.
+# KRUEGER_VOICE = gemini (default when a Gemini key exists) | gradium (her original voice, annoyance via pacing only)
+KRUEGER_VOICE = env_any("KRUEGER_VOICE", default="gemini" if GEMINI_KEY else "gradium").lower()
+GEMINI_ANNOYED = [
+    "A busy, no-nonsense older German baker woman in her sixties. Dry, matter-of-fact and a little impatient, but polite. Clear, simple German at a natural pace.",
+    "The same older baker woman, now slightly annoyed: a small sigh before she speaks, a tired, dry, unimpressed tone. Clear German.",
+    "The same older baker woman, clearly irritated: clipped, sharp words, a sarcastic edge and an exasperated huff. Clear German.",
+    "The same older baker woman, completely fed up and about to lose her temper: tense and loud, through gritted teeth, on the edge of shouting. Clear German.",
+]
+annoy_cache, annoy_lock = {}, threading.Lock()
+def krueger_voice(text, annoy):
+    """Her lesson line at annoyance 0-3: Gemini with the prompt, falling back to Gradium with sharper pacing."""
+    annoy = max(0, min(int(annoy), 3))
+    if KRUEGER_VOICE == "gemini" and GEMINI_KEY:
+        key = (text, annoy)
+        with annoy_lock:
+            if key in annoy_cache: return annoy_cache[key], "gemini"
+        try:
+            audio = single_flight(("annoy",) + key, lambda: _gemini_tts(text, GEMINI_ANNOYED[annoy], timeout=8))
+            with annoy_lock: annoy_cache[key] = audio
+            return audio, "gemini"
+        except Exception as e:
+            print("[voice] Gemini lesson voice failed, using Gradium:", e)
+    return gradium_tts(text, "krueger", f"annoyed{annoy}" if annoy else ""), "gradium"
 
 gem_boss_cache, gem_boss_lock = {}, threading.Lock()
 def gemini_boss(text, anger):
@@ -476,6 +529,11 @@ def gemini_boss(text, anger):
     with gem_boss_lock: gem_boss_cache[key] = audio
     return audio
 
+def has_boss_voice():
+    return bool(GEMINI_KEY or (ELEVEN_KEY and (ELEVEN_VOICE or ELEVEN_AGENT)) or
+                (GRADIUM_KEY and VOICES.get("krueger_boss")))
+
+
 def boss_voice(text, anger):
     """Speak a boss line with the configured provider; fall back to the others if it fails."""
     order = {"gemini": ["gemini", "gradium", "elevenlabs"], "gradium": ["gradium", "gemini", "elevenlabs"],
@@ -485,7 +543,8 @@ def boss_voice(text, anger):
         try:
             if prov == "gemini" and GEMINI_KEY:                         return gemini_boss(text, anger), "audio/wav", "gemini"
             if prov == "gradium" and GRADIUM_KEY and VOICES.get("krueger_boss"): return gradium_boss(text, anger), "audio/wav", "gradium"
-            if prov == "elevenlabs" and ELEVEN_KEY:                     return eleven_boss(text, anger), "audio/mpeg", "elevenlabs"
+            if prov == "elevenlabs" and ELEVEN_KEY and (ELEVEN_VOICE or ELEVEN_AGENT):
+                return eleven_boss(text, anger), "audio/mpeg", "elevenlabs"
         except Exception as e:
             last = e
     raise last or RuntimeError("no boss voice provider configured")
@@ -558,12 +617,14 @@ def understand(ctx):
     return single_flight(("understand", key), lambda: _understand(dict(ctx)))
 
 class Handler(SimpleHTTPRequestHandler):
+    # the vendored Rive runtime streams its WebAssembly only with the right type
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".riv": "application/octet-stream"}
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
     def end_headers(self):
         # always re-check pages, scripts and styles, so code updates show up without a hard refresh
-        if self.command == "GET" and self.path.split("?")[0].endswith((".html", ".js", ".css", "/")):
+        if self.command == "GET" and self.path.split("?")[0].endswith((".html", ".js", ".css", ".riv", "/")):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
@@ -579,7 +640,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.startswith("/.env"):
             return self.send_error(404)
         if self.path == "/api/voice/status":
-            return self.send_json({"gradium": bool(GRADIUM_KEY), "agent": bool(GEMINI_KEY), "bossVoice": bool(GEMINI_KEY or ELEVEN_KEY or (GRADIUM_KEY and VOICES.get("krueger_boss"))), "bossProvider": BOSS_VOICE_PROVIDER})
+            return self.send_json({"gradium": bool(GRADIUM_KEY), "agent": bool(GEMINI_KEY), "bossVoice": has_boss_voice(), "bossProvider": BOSS_VOICE_PROVIDER})
         if self.path == "/api/voice/test":
             # plays a short line with Frau Krüger's voice: open http://localhost:8642/api/voice/test to verify Gradium
             if not GRADIUM_KEY:
@@ -600,15 +661,17 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         if self.path == "/api/boss-tts":
-            if not ELEVEN_KEY:
-                return self.send_json({"error": "no ElevenLabs key configured"}, 503)
+            if not has_boss_voice():
+                return self.send_json({"error": "no boss voice provider configured"}, 503)
             try:
                 data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4000)))
                 text = str(data.get("text", "")).strip()[:400]
                 if not text: raise ValueError("empty text")
-                audio, ctype, provider = boss_voice(text, data.get("anger", 0))
-            except urllib.error.HTTPError as e:
-                return self.send_json({"error": f"elevenlabs {e.code}: {e.read()[:300].decode(errors='replace')}"}, 502)
+                anger = max(0, min(int(data.get("anger", 0)), 4))
+            except (ValueError, TypeError) as e:
+                return self.send_json({"error": str(e)}, 400)
+            try:
+                audio, ctype, provider = boss_voice(text, anger)
             except Exception as e:
                 return self.send_json({"error": str(e) or type(e).__name__}, 500)
             self.send_response(200)
@@ -669,7 +732,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-                audio = gradium_tts(str(data.get("text", ""))[:400], str(data.get("who", "krueger")), str(data.get("mood", "")))
+                text, who, mood = str(data.get("text", ""))[:400], str(data.get("who", "krueger")), str(data.get("mood", ""))
+                # Frau Krüger in the lesson: her voice gets more annoyed with every mistake (prompted delivery)
+                if who == "krueger" and mood != "boss" and "annoy" in data:
+                    audio = krueger_voice(text, data.get("annoy") or 0)[0]
+                else:
+                    audio = gradium_tts(text, who, mood)
             except urllib.error.HTTPError as e:
                 return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
             except Exception as e:

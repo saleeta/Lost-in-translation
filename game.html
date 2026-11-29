@@ -70,6 +70,31 @@
   .dir-char.standing.off.from-left{transform:translateX(-180%)}
   .dir-char.standing.off.from-right{transform:translateX(80%)}
   .standing .dir-holder{height:100%;aspect-ratio:auto}
+  /* Rive characters (js/rive.js): the canvas keeps the artboard ratio; standing ones are as tall as their slot, feet on the floor */
+  .rive-holder{overflow:visible}
+  .rive-actor{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+  .rive-actor.standing{inset:auto;bottom:0;left:50%;height:100%;width:auto;aspect-ratio:1024/688;transform:translateX(-50%)}
+  .dir-char.boss-hidden{opacity:0;transition:opacity .2s}
+  .rive-boss{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .15s}
+  .rive-boss.show{opacity:1;visibility:visible}
+  /* getting hurt in the boss fight (js/boss-fx.js): red throbbing edges → blurred edges → blur to black at K.O. */
+  #screenDamage{position:fixed;inset:0;pointer-events:none;z-index:46}
+  #screenDamage>div{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
+  #screenDamage .dmg-throb{background:radial-gradient(ellipse at center,transparent 58%,#b0101a55 82%,#7a0008aa 100%)}
+  #screenDamage .dmg-blur{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+    -webkit-mask-image:radial-gradient(ellipse at center,transparent 52%,#000 88%);mask-image:radial-gradient(ellipse at center,transparent 52%,#000 88%);transition:opacity 1.5s ease,backdrop-filter 1.5s ease}
+  #screenDamage .dmg-black{background:#000;transition:opacity .5s ease}
+  #screenDamage[data-level="1"] .dmg-throb{opacity:.55;animation:throb 1.6s ease-in-out infinite}
+  #screenDamage[data-level="2"] .dmg-throb{opacity:.8;animation:throb 1.15s ease-in-out infinite}
+  #screenDamage[data-level="2"] .dmg-blur{opacity:1}
+  #screenDamage[data-level="3"] .dmg-throb{opacity:1;animation:throb .8s ease-in-out infinite}
+  #screenDamage[data-level="3"] .dmg-blur{opacity:1;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+    -webkit-mask-image:radial-gradient(ellipse at center,transparent 12%,#000 60%);mask-image:radial-gradient(ellipse at center,transparent 12%,#000 60%)}
+  #screenDamage[data-level="3"] .dmg-black{opacity:1;transition:opacity 1.8s ease 1.2s}   /* the blur closes in first, then black */
+  #screenDamage.hit .dmg-throb{animation:throbhit .5s ease-out, throb 1.2s ease-in-out .5s infinite}
+  @keyframes throb{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(.97);filter:brightness(1.35)}}
+  @keyframes throbhit{0%{opacity:1;transform:scale(.92);filter:brightness(1.8)}100%{transform:scale(1);filter:brightness(1)}}
+  @media (prefers-reduced-motion:reduce){#screenDamage .dmg-throb{animation:none!important}}
   .standing .dir-name{top:100%;bottom:auto;font-size:clamp(10px,1.3vw,13px)}
   .standing-layout .dir-fg{transition:opacity .32s;filter:drop-shadow(0 5px 3px #58341635)}
   .standing-layout.dir-arena .dir-fg{opacity:0}
@@ -93,7 +118,9 @@
   .stg-item.loading{display:flex;align-items:flex-end;justify-content:center}
   .stg-wait{background:#2b2118cc;color:#fff;font:700 12px Nunito;padding:2px 8px;border-radius:999px;white-space:nowrap;animation:pulse 1.2s infinite}
   @keyframes pulse{50%{opacity:.4}}
-  .stg-badge{position:absolute;right:-8px;top:-8px;background:var(--accent);color:#fff;font:800 12px Nunito;border-radius:999px;padding:0 6px;min-width:20px;text-align:center}
+  /* count on an item: small, the same size everywhere, centred on the bread */
+  .stg-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#2b2118cc;color:#fff;font:800 10px/1 Nunito,sans-serif;
+    letter-spacing:.02em;border-radius:6px;padding:2px 4px;text-align:center;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px #0005}
   .stg-badge:empty{display:none} .stg-item.offer .stg-badge{background:var(--cue)}
   .safe-tray{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12px}
   .safe-tray[hidden]{display:none}
@@ -448,6 +475,26 @@
   @keyframes hurtshake{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
   @keyframes hurtflash{0%,60%{box-shadow:0 0 0 3px #d64541,0 0 14px #d64541aa;background-color:#f9d2cf}}
   .float.loss{position:absolute;left:50%;top:-4px;transform:translateX(-50%);white-space:nowrap;color:#c0392b;font:900 14px Nunito;text-shadow:0 1px 0 #fff;animation:floatup 1.5s ease-out forwards;pointer-events:none}
+  /* ---------- A1 prepositions: the dog moves ---------- */
+  .prep-root{display:flex;flex-direction:column;gap:10px}
+  .prep-top{display:flex;align-items:center;gap:12px}
+  .prep-top h2{margin:0;font:900 20px Nunito}
+  .prep-back{cursor:pointer;color:var(--accent);font-weight:900;font-size:13px}
+  .prep-stars{font-size:22px;letter-spacing:2px;color:var(--gold)} .prep-stars .dim{opacity:.25}
+  .prep-stage{position:relative;height:440px;border-radius:16px;overflow:hidden;background:linear-gradient(#cfe8f7 0%,#eef6fb 46%,#d9b98c 46%,#c9a06a 100%);border:2px solid var(--line)}
+  .prep-floor{position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(#d9b98c,#c9a06a)}
+  .prep-table{position:absolute;left:50%;top:52%;transform:translateX(-50%);width:260px;height:120px;z-index:3}
+  .prep-table-top{position:absolute;left:0;top:0;width:260px;height:26px;border-radius:10px;background:#8b5a2b;box-shadow:0 6px 0 #6d451f,0 10px 18px #0003}
+  .prep-leg{position:absolute;top:26px;width:22px;height:90px;background:#6d451f;border-radius:4px}
+  .prep-leg.l{left:26px} .prep-leg.r{right:26px}
+  .prep-dog{position:absolute;width:110px;transition:left .7s cubic-bezier(.3,1.4,.4,1),top .7s cubic-bezier(.3,1.4,.4,1),transform .7s;filter:drop-shadow(0 6px 6px #0004)}
+  .prep-dog.hop{animation:prephop .75s ease}
+  @keyframes prephop{30%{transform:translate(-50%,-62%) scale(1.06)}}
+  .prep-say{min-height:22px;font:900 15px Nunito;color:var(--accent)}
+  .prep-question{min-height:22px;font:900 17px Nunito}
+  .prep-answers{display:flex;gap:10px;flex-wrap:wrap}
+  .prep-btn{padding:10px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel-2);font-weight:900}
+  .prep-btn:hover{border-color:var(--accent)}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="animal-lesson.css?v=fusion">
@@ -459,8 +506,8 @@
   <!-- top: health, XP, current quest, tools -->
   <header class="hud-overlay">
     <div class="hud-left">
-      <div class="health-meter" id="hearts" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5">
-        <div class="health-caption" aria-hidden="true"><span>Health</span><span class="health-value">5/5</span></div>
+      <div class="health-meter" id="hearts" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="health-caption" aria-hidden="true"><span>Health</span><span class="health-value">100 HP · ···</span></div>
         <span class="health-track" aria-hidden="true"><span class="health-fill"></span></span>
       </div>
       <div class="xp" id="xp">0<small>XP</small></div>
@@ -471,7 +518,7 @@
     <div class="tools">
       <span class="vmode" id="vmode" hidden></span>
       <button id="transcriptBtn" title="Show the full transcript" aria-label="Transcript">💬</button>
-      <button id="muteBtn" title="Voice on/off" aria-label="Voice on/off">🔊</button>
+      <button id="muteBtn" title="Mute game audio" aria-label="Mute game audio" aria-pressed="false">🔊</button>
       <button id="restartBtn" title="Restart lesson" aria-label="Restart">↺</button>
     </div>
   </header>
@@ -516,27 +563,32 @@
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 <div class="titlecard" id="titlecard"></div>
 
+<script src="vendor/rive/rive.js"></script>
 <script src="rig.js?v=20261128211334"></script>
 <script src="stage-safe.js?v=20261128211334"></script>
-<script src="director.js?v=20261128211334"></script>
+<script src="director.js?v=counter-top"></script>
+<script src="js/game-audio.js?v=1"></script>
+<script src="js/boss-fx.js?v=game-audio"></script>
+<script src="js/rive.js?v=rive-only"></script>
 <script src="js/dom.js?v=20261128211334"></script>
-<script src="js/scoring.js?v=20261128211334"></script>
-<script src="js/voice.js?v=20261128211334"></script>
-<script src="js/music.js?v=20261128211334"></script>
-<script src="content/de-a2-bakery.js?v=20261128211334"></script>
-<script src="content/de-a2-bakery.cast.js?v=20261128211334"></script>
+<script src="js/scoring.js?v=impatient"></script>
+<script src="js/voice.js?v=game-audio"></script>
+<script src="js/music.js?v=game-audio"></script>
+<script src="content/de-a2-bakery.js?v=counter-top"></script>
+<script src="content/de-a2-bakery.cast.js?v=impatient"></script>
 <script src="content/de-a2-bakery.assets.js?v=20261128211334"></script>
 <script src="js/listen.js?v=20261128211334"></script>
-<script src="js/turn.js?v=20261128211334"></script>
-<script src="js/character-agent.js?v=20261128211334"></script>
-<script src="js/agents.js?v=20261128211334"></script>
+<script src="js/turn.js?v=impatient"></script>
+<script src="js/character-agent.js?v=impatient"></script>
+<script src="js/agents.js?v=impatient"></script>
 <script src="js/bubble.js?v=20261128211334"></script>
-<script src="js/boss.js?v=20261128211334"></script>
+<script src="js/boss.js?v=game-audio"></script>
 <script src="js/animal-fusion.js?v=mix-features-2"></script>
-<script src="js/animal-lesson.js?v=mix-features"></script>
-<script src="js/game.js?v=20261128211334-fusion"></script>
-<script src="js/request-mode.js?v=20261128211334"></script>
-<script src="js/live.js?v=20261128211334"></script>
+<script src="js/animal-lesson.js?v=game-audio"></script>
+<script src="js/prepositions.js?v=game-audio"></script>
+<script src="js/game.js?v=impatient"></script>
+<script src="js/request-mode.js?v=game-audio"></script>
+<script src="js/live.js?v=impatient"></script>
 <script src="js/hud.js?v=20261128211334"></script>
 </body>
 </html>

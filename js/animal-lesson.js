@@ -2,6 +2,7 @@
    The selected lesson determines how wrong guesses are drawn. */
 (function(){
   const {html, setHTML} = SafeDOM;
+  const cue = name => window.GameAudio?.play(name);
   const shop = 'assets/de-a2-l1/extras/';
   const a0 = 'assets/de-a0-animals/';
   const animals = [
@@ -148,6 +149,7 @@
       const old = recording;
       recording = null;
       old?.cancel();
+      window.dispatchEvent(new CustomEvent('sprachwelt-mic',{detail:false}));
     }
 
     function leave(){
@@ -155,6 +157,7 @@
       stopListening();
       clearDrawing();
       Voice.stop();
+      cue('back');
       modal.classList.remove('animal-modal','animal-fusion');
       onExit();
     }
@@ -174,7 +177,7 @@
           objectUrl = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
           const rendered = new Image();
           rendered.alt = '';
-          rendered.onload = ()=>{ if(active && pendingDraw===controller) art.replaceChildren(rendered); };
+          rendered.onload = ()=>{ if(active && pendingDraw===controller){ art.replaceChildren(rendered); cue('reveal'); } };
           rendered.onerror = ()=>{ if(active && pendingDraw===controller) art.textContent = 'Drawing unavailable'; };
           rendered.src = objectUrl;
         }).catch(()=>{
@@ -207,12 +210,14 @@
       if(ready){
         image.hidden = true;
         hybrid.hidden = false;
+        cue('reveal');
         mixCaption.textContent = `${target.name} × ${guess.name}`;
         mixCaption.hidden = false;
         skip.textContent = 'Try the shadow again';
         status.textContent = 'The original shadow will return for another guess.';
         await Promise.race([delay(4800),dismissed]);
       } else if(ready===false){
+        cue('retry');
         status.textContent = 'Espresso couldn’t finish that mix. Try the original shadow again.';
         await Promise.race([delay(1800),dismissed]);
       }
@@ -295,6 +300,7 @@
       if(!active) return;
       const target = rounds[index];
       if(answer?.name===target.name){
+        cue('correct');
         clearDrawing();
         image.classList.add('revealed');
         image.alt = target.name;
@@ -308,13 +314,16 @@
         return;
       }
       if(answer && fusion){
+        cue('incorrect');
         await showFusion(target,answer);
         if(active) status.textContent = 'Try the same silhouette again.';
       } else if(answer){
+        cue('incorrect');
         drawWrong(answer);
         status.textContent = 'Try the same silhouette again.';
         await say('Nein, versuch es noch einmal.');
       } else {
+        cue('retry');
         status.textContent = fusion ? 'Give one animal or thing in German.' : 'Say or type one animal in German.';
         await say(fusion ? 'Sag ein Tier oder eine Sache.' : 'Sag ein Tier auf Deutsch.');
       }
@@ -329,10 +338,11 @@
     function finish(){
       clearDrawing();
       stopListening();
+      cue('complete');
       setHTML(modal,html`<p class="animal-level">Deutsch · A0</p>
         <h1>Gut gemacht!</h1><p>Du hast alle ${rounds.length} Tiere erkannt.</p>
         <div class="row"><button type="button" class="primary" data-replay>Play again</button><button type="button" data-exit>Lessons</button></div>`);
-      pick('replay').onclick = ()=>{ active=false; start(modal,onExit,{fusion}); };
+      pick('replay').onclick = ()=>{ cue('select'); active=false; start(modal,onExit,{fusion}); };
       pick('exit').onclick = leave;
       pick('replay').focus();
       if(Voice.enabled()) void Voice.speak('Gut gemacht!','krueger').catch(()=>{});

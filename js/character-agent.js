@@ -14,8 +14,8 @@
 (function(){
   const BUDGET_MS = 5000;          // model replies take ~1.5–3.5 s; rules answer if it takes longer
   const MEMORY_TURNS = 8;
-  // the model's richer emotions → the six prepared drawings + a motion strength
-  const EMOTION_TO_EXPR = {neutral:'neutral', happy:'happy', amused:'happy', annoyed:'confused', angry:'confused', surprised:'surprised', sorry:'sorry', thinking:'thinking'};
+  // the model's emotions → the nine Rive emotions (+ a motion strength)
+  const EMOTION_TO_EXPR = {neutral:'neutral', happy:'happy', amused:'happy', confused:'confused', annoyed:'annoyed', grumpy:'grumpy', angry:'angry', surprised:'surprised', sorry:'sorry', thinking:'thinking'};
   let live = null;
   async function modelAvailable(){
     if(live !== null) return live;
@@ -100,12 +100,13 @@
     fallback(learnerSaid, task, mode){
       const step = task?.step || {type:'speak', accept:[], mistakes:[]};
       const v = window.Turn ? Turn.judge({step, transcript:learnerSaid, mode}) : {verdict:'onPurpose', line:'Ja, gut.'};
-      const cat = {correct:'correct', wrong:'grammar', onPurpose:'on_topic', deviation: v.reason==='english' ? 'english' : v.reason==='offMenu' ? 'silly' : 'off_topic', unclear:'unclear', noise:'unclear', silence:'unclear'}[v.verdict] || 'on_topic';
-      const emotion = {correct:'happy', grammar:'annoyed', on_topic:'neutral', silly:'surprised', off_topic:'annoyed', english:'annoyed', unclear:'thinking'}[cat];
+      const cat = {correct:'correct', wrong:'grammar', onPurpose:'on_topic', deviation: v.reason==='english' ? 'english' : v.reason==='offMenu' ? 'silly' : v.reason==='smallTalk' ? 'small_talk' : 'off_topic', unclear:'unclear', noise:'unclear', silence:'unclear'}[v.verdict] || 'on_topic';
+      const emotion = {correct:'happy', grammar:'annoyed', on_topic:'neutral', silly:'surprised', small_talk:'annoyed', off_topic:'annoyed', english:'grumpy', unclear:'thinking'}[cat];
       const line = v.line || (window.Cast ? Cast.line(this.id, cat==='correct' ? 'correct' : 'wrong').text : 'Hm.');
       return {reply: line, emotion, intensity: cat==='correct' ? .4 : .6,
-              judgement:{answersTask: cat==='correct', sensible: !['silly','off_topic','english'].includes(cat), grammarIssue: v.fb && cat==='grammar' ? v.fb : '', category:cat},
-              patienceDelta: {correct:8, on_topic:2, grammar:-8, silly:-12, off_topic:-15, english:-12, unclear:-3}[cat], item: v.item||'', itemEnglish:'', itemValid:false, itemSizeCm:0, feedback: v.fb || ''};
+              judgement:{answersTask: cat==='correct', sensible: !['silly','off_topic','english'].includes(cat), grammarIssue: v.fb && cat==='grammar' ? v.fb : '', category:cat,
+                         negative: ['grammar','silly','small_talk','off_topic','english'].includes(cat)},
+              patienceDelta: {correct:8, on_topic:2, grammar:-8, silly:-12, small_talk:-12, off_topic:-15, english:-12, unclear:-3}[cat], item: v.item||'', itemEnglish:'', itemValid:false, itemSizeCm:0, feedback: v.fb || ''};
     }
   }
 

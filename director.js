@@ -1,6 +1,6 @@
 /* Scene Director: owns everything on screen.
    For every spoken line it decides (1) which characters are on or off stage, (2) which props appear,
-   leave, or are only offered, and (3) which of the 6 fixed expressions each character shows.
+   leave, or are only offered, and (3) which of the 9 Rive emotions each character shows.
    It then plays those decisions as an ordered timeline so animations never collide.
 
    Decisions come from two sources, in priority order:
@@ -16,6 +16,9 @@
     surprised: {emoji:'😮', motion:'surprised', hold:2400, use:'twists, unexpected news'},
     sorry:     {emoji:'😔', motion:'sad',       hold:2600, use:'bad news, apologies, refusals'},
     thinking:  {emoji:'🤔', motion:null,        hold:0,    use:'waiting, calculating, pondering'},
+    annoyed:   {emoji:'😒', motion:'wrong',     hold:2800, use:'second mistake in a row, off-topic, ähm'},
+    grumpy:    {emoji:'😠', motion:'wrong',     hold:3200, use:'third mistake in a row, English instead of German'},
+    angry:     {emoji:'😡', motion:'wrong',     hold:3200, use:'she has had enough: right before the boss fight'},
   };
   const NUM = {ein:1,eine:1,einen:1,einem:1,eins:1,zwei:2,drei:3,vier:4,'fünf':5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,'zwölf':12};
   const NEG = /\b(kein|keine|keinen|keiner|keins|nicht|nichts|ohne|leider|ausverkauft|nein|alle\s*weg)\b|\b(ist|sind)\b[^.!?]*\baus\s*[.!?]?$/i;
@@ -109,6 +112,15 @@
       const tag = document.createElement('div'); tag.className='dir-name'; tag.textContent=c.name;
       const holder = document.createElement('div'); holder.className='dir-holder';
       el.append(holder, tag); castLayer.append(el);
+      // Rive characters: drawn and animated only by Rive (js/rive.js), same interface as the rig
+      if(window.RiveActors?.active && RiveActors.has(id)){
+        const rig = RiveActors.mount(id, holder, {standing: c.slot.floor != null});
+        state.cast[id] = {id, cfg:c, el, rig, neutral:null, on: !!c.onStage, expr:'neutral', back:null, fixed: !!c.fixed, wrongs:0};
+        if(c.memory) el.classList.add('memory');
+        if(!c.onStage) el.classList.add('off', c.slot.x < 50 ? 'from-left' : 'from-right');
+        if(c.bossForm) RiveActors.preloadBoss();
+        return;
+      }
       // palette lock: every expression is recolored to match the neutral drawing (hair, skin, clothes)
       // and every face is scaled/shifted onto the neutral face, so swaps never jump
       const original = c.set+'neutral.svg';
@@ -161,7 +173,8 @@
           const r=g.getBoundingClientRect(); if(!r.width) return; x1=Math.min(x1,r.left); y1=Math.min(y1,r.top); x2=Math.max(x2,r.right); y2=Math.max(y2,r.bottom); });
         if(x2>x1 && s.width){
           const top=(y1-s.top)/s.height*100, h=(y2-y1)/s.height*100;
-          return surfCache = [{id:'counter', y: top + Math.min(h*.45, 2.5), x1:(x1-s.left)/s.width*100+2, x2:(x2-s.left)/s.width*100-2, measured:true}];
+          // the item's bottom rests on the top edge of the counter (a hair below it, so it doesn't look like it floats)
+          return surfCache = [{id:'counter', y: top + Math.min(h*.35, 0.8), x1:(x1-s.left)/s.width*100+1.5, x2:(x2-s.left)/s.width*100-1.5, measured:true}];
         }
       }
       return cfg.surfaces;
@@ -271,6 +284,17 @@
     async function setExpr(who, expr){
       const ch = state.cast[who]; if(!ch || !ch.on) return;
       clearTimeout(ch.back);
+      if(ch.rig.rive){
+        if(ch.boss) return;
+        // a plain "confused" reaction keeps the patience level reached by repeated mistakes
+        if(expr==='confused' && ch.wrongs > 0) expr = PATIENCE[Math.min(ch.wrongs, PATIENCE.length) - 1];
+        ch.rig.expr(expr); ch.expr = expr;
+        const E = EXPRESSIONS[expr];
+        if(E?.hold) ch.back = setTimeout(()=>{
+          state.queue = state.queue.then(()=>{ if(ch.expr===expr && !ch.boss){ ch.rig.expr('neutral'); ch.expr='neutral'; } }).catch(()=>{});
+        }, E.hold);
+        return;
+      }
       if(ch.fixed){   // fault-proof mode: never swap art for this character, motion only
         const E = EXPRESSIONS[expr];
         if(E?.motion) ch.rig.react(E.motion);
@@ -312,9 +336,9 @@
         setTimeout(()=>you.className='dir-you', ms+1800);
       } else if(ch){ chooseBubbleSide(ch); ch.rig.say(line.hideText ? '🔊 · · ·' : text, '', ms+1200); }
       // pluggable voice (e.g. Gradium TTS); falls back to the browser voice below.
-      // In the boss arena Krüger's lines are delivered in a harsher mood (Gradium delivery settings, lower pitch on fallback).
+      // In the boss arena Krüger speaks with the boss delivery.
       const mood = line.mood || (state.arena && line.speaker==='krueger' ? 'boss' : '');
-      if(cfg.voice && ch && line.speaker!=='you' && cfg.voice.enabled()){
+      if(cfg.voice && ch && line.speaker!=='you' && cfg.voice.enabled(line.speaker)){
         return cfg.voice.speak(text, line.speaker, {mood, onstart:()=>ch.rig.talk(0), onend:()=>ch.rig.stopTalk()})
           .catch(()=>{ ch.rig.talk(ms); return wait(ms); });
       }
@@ -328,12 +352,27 @@
         });
       }
       ch?.rig.talk(ms);
-      return wait(line.speaker==='you' ? 900 : ms);
+      return wait(line.speaker==='you' ? (state.arena ? 230 : 900) : ms);
+    }
+
+    // patience runs out: every mistake since the last boss makes her more annoyed → grumpy → angry (3rd = boss).
+    // The game sets the level (setPatience = mistakes since the last boss); right answers make her smile but don't reset it.
+    const PATIENCE = ['annoyed','grumpy','angry'];
+    function escalate(line, d){
+      if(line.speaker!=='you' || !line.result) return;
+      d.expr.forEach(e=>{
+        const ch = state.cast[e.who]; if(!ch || e.src!=='rule') return;
+        if(line.result==='wrong' && e.expr==='confused' && ch.wrongs > 0){
+          e.expr = PATIENCE[Math.min(ch.wrongs, PATIENCE.length) - 1];
+          e.why = `mistake #${ch.wrongs}: patience runs out`;
+        }
+      });
     }
 
     async function perform(line){
       await ready;
       const d = decide(line);
+      escalate(line, d);
       cfg.onDecision?.(line, d);
       // 1. arrivals first, so whoever speaks is visible
       for(const c of d.castEnter) await castMove(c.who, true);
@@ -343,7 +382,7 @@
       // 3. the line itself (talking mouth + bubble / voice)
       const talking = speakLine(line);
       // 4. objects: the Stage Manager places/moves them while the line is spoken
-      await wait(450);
+      if(!state.arena || d.enter.length || d.exit.length || d.offer.length) await wait(450);
       const giver = state.cast[line.speaker] ? line.speaker : (state.cast[line.to] ? line.to : anchor);
       const from = handsOf(giver);
       const layout = [];
@@ -361,7 +400,7 @@
       for(const e of d.expr.filter(e=>e.who!==line.speaker)) await setExpr(e.who,e.expr);
       // 6. departures last
       for(const c of d.castExit){ await wait(700); await castMove(c.who, false); }
-      await wait(400);
+      if(!state.arena) await wait(400);
       return d;
     }
 
@@ -386,6 +425,22 @@
         const ch = state.cast[who]; if(!ch || !ch.cfg.bossForm || ch.boss===on) return;
         clearTimeout(ch.back);
         ch.boss = on;
+        if(ch.rig.rive){
+          if(on){
+            // she boils over (angry: flush, 💢, steam, shaking) … then the power-up flash covers the swap
+            ch.rig.expr('angry'); ch.expr = 'angry';
+            await wait(1100);
+            const powerUp = RiveActors.bossMorph(true);
+            await wait(250);
+            ch.el.classList.add('boss-hidden');
+            await powerUp;
+          } else {
+            await RiveActors.bossMorph(false);
+            ch.el.classList.remove('boss-hidden');
+            ch.rig.expr('neutral'); ch.expr = 'neutral';
+          }
+          return ch;
+        }
         const slot = on ? ch.cfg.bossForm.slot : ch.cfg.slot;
         if(on){
           ch.el.classList.add('boss-form');
@@ -403,12 +458,15 @@
         return ch;
       }).catch(()=>{}); },
       idle(){ return state.queue; },
+      resetPatience(){ Object.values(state.cast).forEach(ch=>{ ch.wrongs = 0; }); },
+      setPatience(n){ Object.values(state.cast).forEach(ch=>{ ch.wrongs = n|0; }); },
       setVoice(on){ state.useVoice = on; return !!state.voice; },
       reset(){
         state.arena = false;
         stage.classList.remove('dir-arena');
         sm.reset();
-        Object.values(state.cast).forEach(ch=>{ clearTimeout(ch.back); ch.boss=false; ch.el.classList.remove('boss-form');
+        if(window.RiveActors?.active && Object.values(state.cast).some(ch=>ch.boss && ch.rig.rive)) RiveActors.bossMorph(false);
+        Object.values(state.cast).forEach(ch=>{ clearTimeout(ch.back); ch.boss=false; ch.el.classList.remove('boss-form','boss-hidden'); ch.wrongs = 0; ch.rig.expr?.('neutral');
           position(ch.el,ch.cfg.slot);
           ch.rig.stopFightIdle(); ch.on = !!ch.cfg.onStage; ch.el.classList.toggle('off', !ch.on); ch.rig.swap(ch.neutral); ch.expr='neutral'; });
         you.className='dir-you';

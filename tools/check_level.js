@@ -35,7 +35,7 @@ steps.forEach(s => {
   if (s.note) add(s.note.text); if (s.sentence) add(s.sentence); if (s.answer) add(s.answer); if (s.model) add(s.model); if (typeof s.say === 'string') add(s.say);
 });
 [...L.intro, ...L.outro, ...L.boss.intro, L.boss.victory, L.boss.defeat].forEach(n => add(n.text));
-[...L.boss.taunts, ...L.boss.jonas].forEach(add);
+[...L.boss.taunts.flat().map(taunt=>taunt.text), ...L.boss.jonas].forEach(add);
 Object.values(L.scene.props).forEach(p => add(p.label));
 // core A1/A2 words a learner at this level knows anyway
 ('ich du er sie es wir ihr sie mein dein sein ihr unser kein keine nicht ja nein bitte danke und oder aber ' +
