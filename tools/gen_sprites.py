@@ -16,9 +16,10 @@ actually draws reliably.
 
 Usage: python tools/gen_sprites.py [baker|jonas|all] [--force]
 """
+from base64 import b64encode
 import json
 import os
-import shutil
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
@@ -26,22 +27,17 @@ import time
 import urllib.request
 
 from PIL import Image
+from common import ROOT, load_env, safe_base_url, safe_path, sanitize_svg, write_svg
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENV = {}
-for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
-    if "=" in line and not line.strip().startswith("#"):
-        k, v = line.strip().split("=", 1)
-        ENV[k] = v
+ENV = load_env()
 ENV.update({k: v for k, v in os.environ.items() if k.startswith("F13_")})
 KEY = ENV["F13_API_KEY"]
-BASE = ENV.get("F13_BASE_URL", "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1").rstrip("/")
+BASE = safe_base_url(ENV.get("F13_BASE_URL", "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1"))
 MODEL = ENV.get("F13_MODEL", "espresso")
 
 CHROME = os.environ.get("CHROME_PATH") or r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 if not os.path.exists(CHROME):
     CHROME = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-TMP = tempfile.mkdtemp(prefix="sprites")
 
 STYLE = ("flat vector storybook game art, precise clean dark outlines, limited warm cozy palette, "
          "no text")
@@ -72,44 +68,40 @@ def call(prompt):
         return json.load(r)["choices"][0]["message"]["content"]
 
 
-def probe_aspect(path):
-    html = (f'<!doctype html><html><body style="margin:0;background:transparent">'
-            f'<img src="file:///{path.replace(chr(92), "/")}" style="width:512px;display:block"></body></html>')
-    page = os.path.join(TMP, "probe.html")
-    png = os.path.join(TMP, "probe.png")
-    open(page, "w", encoding="utf-8").write(html)
-    subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                    "--window-size=512,512", "--default-background-color=00000000",
-                    f"--screenshot={png}", "file:///" + page.replace("\\", "/")],
-                   capture_output=True, timeout=60)
-    im = Image.open(png).convert("RGBA")
-    bbox = im.getbbox()
+def probe_aspect(rel):
+    raw = Path(safe_path(rel)).read_text(encoding="utf-8")
+    drawing = b64encode(sanitize_svg(raw).encode("utf-8")).decode("ascii")
+    html = ("<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" "
+            "content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\"></head>"
+            '<body style="margin:0;background:transparent">'
+            f'<img src="data:image/svg+xml;base64,{drawing}" style="width:512px;display:block"></body></html>')
+    with tempfile.TemporaryDirectory(prefix="sprites-") as folder:
+        page, png = Path(folder) / "probe.html", Path(folder) / "probe.png"
+        page.write_text(html, encoding="utf-8")
+        subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                        "--window-size=512,512", "--default-background-color=00000000",
+                        f"--screenshot={png}", page.as_uri()],
+                       capture_output=True, timeout=60, check=True)
+        with Image.open(png) as image:
+            bbox = image.convert("RGBA").getbbox()
     if not bbox:
         return None
     return (bbox[3] - bbox[1]) / max(1, bbox[2] - bbox[0])
 
 
-def save_svg(path, svg):
-    start, end = svg.find("<svg"), svg.rfind("</svg>")
-    if start < 0 or end < start:
-        raise ValueError("model did not return SVG")
-    open(path, "w", encoding="utf-8").write(svg[start:end + 6])
-
-
 def gen_portrait(rel, base, expr_desc, force):
-    path = os.path.join(ROOT, rel)
+    path = safe_path(rel)
     if os.path.exists(path) and not force:
         print("skip", rel)
         return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
     prompt = (f"{base}. {expr_desc}. {PORTRAIT} The SAME character and SAME colors; ONLY the facial "
               f"expression changes, the head, headscarf/hair and clothes stay identical. {STYLE}")
     stronger = prompt
     for attempt in range(6):
         try:
             svg = call(stronger)
-            save_svg(path, svg)
-            aspect = probe_aspect(path)
+            write_svg(rel, svg)
+            aspect = probe_aspect(rel)
             # a portrait is wider than tall (or squarish); full-body drawings are tall
             if aspect is not None and aspect > 1.4:
                 print(f"fullbody {rel} (aspect {aspect:.2f}) - retrying as portrait")
@@ -127,11 +119,10 @@ def gen_portrait(rel, base, expr_desc, force):
 def gen_base(rel, base, force):
     """Full-body standing base from the SAME prompt family as the portraits,
     so composed faces match the body style."""
-    path = os.path.join(ROOT, rel)
+    path = safe_path(rel)
     if os.path.exists(path) and not force:
         print("skip", rel)
         return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
     prompt = (f"{base}. Standing upright, facing the viewer, arms relaxed at the sides. Composition: a WIDE SHOT "
               f"of the FULL BODY from head to feet, the head near the top and both feet near the bottom of the "
               f"frame, legs fully visible, nothing cropped. {STYLE}")
@@ -139,8 +130,8 @@ def gen_base(rel, base, force):
     for attempt in range(8):
         try:
             svg = call(stronger)
-            save_svg(path, svg)
-            aspect = probe_aspect(path)
+            write_svg(rel, svg)
+            aspect = probe_aspect(rel)
             if aspect is None or aspect < 1.4:
                 print(f"short {rel} (aspect {aspect}) - retrying")
                 stronger = ("IMPORTANT: a WIDE SHOT of the ENTIRE full body, standing upright and straight with "
@@ -160,7 +151,8 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--probe"]:
         import glob
         for p in sorted(glob.glob(os.path.join(ROOT, "assets", "cast", "*", "*.svg"))):
-            print(f"{os.path.relpath(p, ROOT):44s} aspect {probe_aspect(p)}")
+            rel = Path(p).relative_to(ROOT).as_posix()
+            print(f"{rel:44s} aspect {probe_aspect(rel)}")
         sys.exit(0)
     group = sys.argv[1] if len(sys.argv) > 1 else "all"
     force = "--force" in sys.argv
@@ -171,14 +163,15 @@ if __name__ == "__main__":
         for ex, desc in EXPRESSIONS.items():
             gen_portrait(f"{outdir}/{ex}.svg", base, desc, force)
     # boss morph: reuse the verified full-body monster (same baker identity); regenerate only if missing
-    monster_src = os.path.join(ROOT, "assets", "game", "baker-monster.svg")
-    monster_out = os.path.join(ROOT, "assets", "cast", "baker", "monster.svg")
+    monster_src = Path(safe_path("assets/game/baker-monster.svg"))
+    monster_rel = "assets/cast/baker/monster.svg"
+    monster_out = safe_path(monster_rel)
     if group in ("all", "baker"):
         if os.path.exists(monster_out) and not force:
             print("skip", "assets/cast/baker/monster.svg")
         elif os.path.exists(monster_src):
-            shutil.copyfile(monster_src, monster_out)
-            print("ok   assets/cast/baker/monster.svg       (copied full-body monster, aspect %.2f)" % probe_aspect(monster_out))
+            write_svg(monster_rel, monster_src.read_text(encoding="utf-8"))
+            print("ok   assets/cast/baker/monster.svg       (copied full-body monster, aspect %.2f)" % probe_aspect(monster_rel))
         else:
             print("WARN: no monster source at assets/game/baker-monster.svg")
     print("done")

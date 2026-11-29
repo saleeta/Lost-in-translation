@@ -4,7 +4,7 @@ Skips existing files. The animals group prepares the A0 silhouette art.
 """
 import json, os, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import load_env, safe_base_url, safe_path
+from common import load_env, safe_base_url, safe_path, write_svg
 
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
@@ -55,15 +55,13 @@ folder = 'assets/de-a0-animals' if animals else 'assets/de-a2-l1/extras'
 style = 'one complete animal, isolated on a transparent background, clear recognizable side profile, flat warm vector game sprite, no ground, no shadows, no text' if animals else STYLE
 
 for slug, what in subjects.items():
-    path = safe_path(f"{folder}/{slug}.svg")
+    relative = f"{folder}/{slug}.svg"
+    path = safe_path(relative)
     if os.path.exists(path): print("skip", slug); continue
-    os.makedirs(os.path.dirname(path), exist_ok=True)
     for attempt in range(4):
         try:
             t = time.time(); svg = call(f"{what}, {style}")
-            if not svg.lstrip().startswith('<svg') or not svg.rstrip().endswith('</svg>'):
-                raise ValueError('incomplete SVG')
-            with open(path, "w", encoding="utf-8") as f: f.write(svg)
+            write_svg(relative, svg)
             print(f"ok   {slug:14s} {time.time()-t:5.1f}s", flush=True); break
         except Exception as e:
             print(f"retry {slug}: {e}", flush=True); time.sleep(4 * (attempt + 1))

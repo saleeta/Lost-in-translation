@@ -1,13 +1,72 @@
-/* Level checker: run `node tools/check_level.js`
+/* Level checker: run `npm --prefix tools ci --ignore-scripts`, then `npm --prefix tools run check:level`
    1. Assets: every pre-planned file exists and is a valid SVG.
    2. Language: every character line uses only German from this level
       (words in the lesson's dialogue/answers + a small A1/A2 core list). */
 const fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..');
-global.window = global;
-for (const f of ['content/de-a2-bakery.js', 'content/de-a2-bakery.cast.js', 'content/de-a2-bakery.assets.js'])
-  eval(fs.readFileSync(path.join(ROOT, f), 'utf8'));
-const L = window.LESSON_DE_A2_BAKERY, C = window.CAST_DE_A2_BAKERY, A = window.ASSETS_DE_A2_BAKERY;
+const acorn = require('acorn');
+const ROOT = fs.realpathSync(path.resolve(__dirname, '..'));
+
+// Browser code stays executable in the app. The checker accepts only data nodes.
+function readData(node, constants = new Map()){
+  if(node?.type === 'Literal') return node.regex ? null : node.value;
+  if(node?.type === 'Identifier' && constants.has(node.name)) return constants.get(node.name);
+  if(node?.type === 'ArrayExpression') return node.elements.map(item=>readData(item, constants));
+  if(node?.type === 'ObjectExpression'){
+    return Object.fromEntries(node.properties.map(property=>{
+      if(property.type!=='Property' || property.computed || property.method || property.kind!=='init')
+        throw new Error('Expected a static data property');
+      const key = property.key.type==='Identifier' ? property.key.name : property.key.value;
+      return [key, readData(property.value, constants)];
+    }));
+  }
+  if(node?.type === 'UnaryExpression' && node.operator==='-' && typeof node.argument.value==='number') return -node.argument.value;
+  if(node?.type === 'BinaryExpression' && node.operator==='+'){
+    const left = readData(node.left, constants), right = readData(node.right, constants);
+    if(typeof left==='string' && typeof right==='string') return left+right;
+  }
+  throw new Error('Expected a data literal or known string constant');
+}
+
+function contentAssignment(file, name){
+  const pathname = path.join(ROOT, 'content', file);
+  if(fs.realpathSync(pathname)!==pathname) throw new Error(`Expected a local content file: ${file}`);
+  const source = fs.readFileSync(pathname, 'utf8');
+  const parsed = acorn.parse(source, {ecmaVersion:'latest'});
+  const assignment = parsed.body.find(statement=>{
+    const expr = statement.expression;
+    return expr?.type==='AssignmentExpression' && expr.operator==='=' && expr.left.type==='MemberExpression' &&
+      !expr.left.computed && expr.left.object.name==='window' && expr.left.property.name===name;
+  });
+  if(!assignment) throw new Error(`Missing ${name} in ${file}`);
+  return assignment.expression.right;
+}
+
+function readDeclarations(wrapper, names){
+  if(wrapper.type!=='CallExpression' || wrapper.callee.type!=='FunctionExpression' || wrapper.arguments.length)
+    throw new Error('Expected a lesson data wrapper');
+  const declarations = new Map(wrapper.callee.body.body.filter(statement=>statement.type==='VariableDeclaration' && statement.kind==='const')
+    .flatMap(statement=>statement.declarations).filter(node=>node.id.type==='Identifier').map(node=>[node.id.name, node.init]));
+  const values = new Map();
+  for(const name of names) values.set(name, readData(declarations.get(name), values));
+  return Object.fromEntries(values);
+}
+
+const L = readDeclarations(contentAssignment('de-a2-bakery.js', 'LESSON_DE_A2_BAKERY'), ['P','scene','note','quests','intro','outro','boss']);
+const C = readDeclarations(contentAssignment('de-a2-bakery.cast.js', 'CAST_DE_A2_BAKERY'), ['cast']);
+const assets = contentAssignment('de-a2-bakery.assets.js', 'ASSETS_DE_A2_BAKERY');
+if(assets.type!=='ObjectExpression') throw new Error('Expected an asset manifest object');
+const A = readData({...assets, properties:assets.properties.filter(p=>['backdrop','cast','props'].includes(p.key?.name))});
+const assetRoot = path.join(ROOT, 'assets');
+
+function readAsset(file){
+  if(typeof file!=='string' || !/^assets\/(?:[\w.-]+\/)*[\w.-]+\.svg$/.test(file) || file.split('/').some(part=>part.startsWith('.')))
+    throw new Error('invalid asset path');
+  const resolved = fs.realpathSync(path.join(ROOT, file));
+  const relative = path.relative(assetRoot, resolved);
+  if(!relative || relative==='..' || relative.startsWith('..'+path.sep) || path.isAbsolute(relative) || !fs.statSync(resolved).isFile())
+    throw new Error('asset is outside the asset directory');
+  return fs.readFileSync(resolved, 'utf8');
+}
 let problems = 0; const bad = m => { problems++; console.log('  ✗ ' + m); };
 
 console.log('Assets');
@@ -16,9 +75,9 @@ for (const c of Object.values(A.cast)) { c.expressions.forEach(e => files.push(c
 const standing = new Set(Object.values(L.scene.cast).flatMap(c => [c.standing, c.bossForm?.svg]).filter(Boolean));
 files.push(...standing);
 for (const f of files) {
-  const p = path.join(ROOT, f);
-  if (!fs.existsSync(p)) { bad('missing ' + f); continue; }
-  const s = fs.readFileSync(p, 'utf8');
+  let s;
+  try { s = readAsset(f); }
+  catch(error){ bad(error.code==='ENOENT' ? 'missing '+f : 'invalid asset: '+f); continue; }
   if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(s) || /<script|on\w+\s*=/i.test(s)) bad('not a clean SVG: ' + f);
   if (standing.has(f) && !/<!--[^>]*\b(shoe|boot|sneaker|foot|feet|sole)\b[^>]*-->/i.test(s)) bad('missing footwear: ' + f);
 }

@@ -18,7 +18,12 @@ PUBLIC_TOP_LEVEL = frozenset({
     "index.html", "game.html", "lab.html", "director.html", "director-safe.html",
     "rig.js", "stage.js", "stage-safe.js", "director.js", "scene-template.js", "animal-lesson.css",
 })
-PUBLIC_DIRECTORIES = frozenset({"assets", "content", "js", "vendor"})
+PUBLIC_TYPES = {
+    "assets": frozenset({".svg", ".png", ".gif", ".jpg", ".jpeg", ".webp", ".mp3", ".wav", ".ogg", ".riv", ".json"}),
+    "content": frozenset({".js"}),
+    "js": frozenset({".js"}),
+    "vendor": frozenset({".js", ".wasm"}),
+}
 COMPONENT = re.compile(r"[\w.-]+", re.ASCII)
 COOKIE = "sprachwelt_session"
 
@@ -33,7 +38,8 @@ def public_file(root, url_path):
             return False
         if len(parts) == 1:
             return parts[0] in PUBLIC_TOP_LEVEL
-        return parts[0] in PUBLIC_DIRECTORIES and tuple(p.lower() for p in parts[:2]) != ("assets", "live-cache")
+        return (Path(parts[-1]).suffix.lower() in PUBLIC_TYPES.get(parts[0], ())
+                and tuple(p.lower() for p in parts[:2]) != ("assets", "live-cache"))
 
     if not path.startswith("/") or not allowed(parts):
         raise ValueError("Not a public path")
@@ -66,13 +72,17 @@ class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, address, handler, *, root, workers=24, draw_workers=2, providers=8, read_deadline=10):
+        if address[0] != "127.0.0.1":
+            raise ValueError("The game server must bind to IPv4 loopback")
         self.root = Path(root).resolve()
+        self.connection_code = secrets.token_urlsafe(32)
         self.api_token = secrets.token_urlsafe(32)
         self.workers = threading.BoundedSemaphore(workers)
         self.draw_workers = threading.BoundedSemaphore(draw_workers)
         self.providers = threading.BoundedSemaphore(providers)
         self.draw_rate = RateLimit(6, 24)
         self.provider_rate = RateLimit(24, 120)
+        self.live_rate = RateLimit(3, 6)
         self.read_deadline = read_deadline
         super().__init__(address, handler)
         port = self.server_address[1]
@@ -104,13 +114,14 @@ class LocalServer(ThreadingHTTPServer):
             self.workers.release()
 
     @contextmanager
-    def provider_slot(self, draw=False):
+    def provider_slot(self, *, draw=False, live=False):
         slots, rate = (self.draw_workers, self.draw_rate) if draw else (self.providers, self.provider_rate)
         if not slots.acquire(blocking=False):
             yield 503
             return
         try:
-            yield None if rate.spend() else 429
+            allowed = rate.spend() and (not live or self.live_rate.spend())
+            yield None if allowed else 429
         finally:
             slots.release()
 
@@ -175,9 +186,11 @@ class LocalHandler(SimpleHTTPRequestHandler):
         return (origin is None or origin == f"http://{self.headers['Host'].lower()}") and site in (None, "same-origin", "none")
 
     def token_matches(self, supplied):
-        return isinstance(supplied, str) and len(supplied) == len(self.server.api_token) and hmac.compare_digest(
-            supplied.encode("utf-8"), self.server.api_token.encode("ascii")
-        )
+        return self.matches_secret(supplied, self.server.api_token)
+
+    @staticmethod
+    def matches_secret(supplied, secret):
+        return isinstance(supplied, str) and supplied.isascii() and hmac.compare_digest(supplied, secret)
 
     def authorized(self):
         if not self.same_origin():

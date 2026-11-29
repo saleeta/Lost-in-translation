@@ -20,6 +20,7 @@ class LocalHTTPTests(unittest.TestCase):
         (root / ".env").write_text("Private fixture", encoding="utf-8")
         (root / "assets").mkdir()
         (root / "assets" / "test.svg").write_text("<svg/>", encoding="utf-8")
+        (root / "assets" / "notes.txt").write_text("Internal fixture", encoding="utf-8")
         self.server = LocalServer(("127.0.0.1", 0), server.Handler, root=root,
                                   workers=3, draw_workers=1, providers=1, read_deadline=0.5)
         self.port = self.server.server_address[1]
@@ -48,7 +49,10 @@ class LocalHTTPTests(unittest.TestCase):
 
     def test_only_public_files_are_served(self):
         self.assertEqual(self.request("GET", "/game.html?version=1")[2], b"Game fixture")
-        self.assertEqual(self.request("HEAD", "/assets/%74est.svg")[0], 200)
+        status, headers, _ = self.request("HEAD", "/assets/%74est.svg")
+        self.assertEqual(status, 200)
+        self.assertIn("sandbox", headers["Content-Security-Policy"])
+        self.assertEqual(self.request("GET", "/assets/notes.txt")[0], 404)
         for method in ("GET", "HEAD"):
             self.assertEqual(self.request(method, "/.env")[0], 404)
             self.assertEqual(self.request(method, "/assets/")[0], 404)
@@ -58,7 +62,10 @@ class LocalHTTPTests(unittest.TestCase):
         self.assertFalse(json.loads(self.request("GET", "/api/voice/status")[2])["connected"])
         self.assertEqual(self.request("GET", "/api/voice/test")[0], 401)
         self.assertEqual(self.post_json("/api/draw", {"prompt": "a bread roll"})[0], 401)
-        status, headers, _ = self.post_json("/connect", {"token": self.server.api_token})
+        code = self.server.connection_code
+        self.assertEqual(self.post_json("/api/draw", {"prompt": "a bread roll"},
+                                        {"Authorization": f"Bearer {code}"})[0], 401)
+        status, headers, _ = self.post_json("/connect", {"token": code})
         self.assertEqual(status, 200)
         self.assertIn("HttpOnly", headers["Set-Cookie"])
         self.assertIn("SameSite=Strict", headers["Set-Cookie"])
@@ -108,3 +115,12 @@ class LocalHTTPTests(unittest.TestCase):
             stt.assert_called_once_with(b"audio fixture")
             self.assertEqual(self.request("POST", "/api/live/token", headers=self.bearer)[0], 200)
             live.assert_called_once()
+
+    def test_all_provider_posts_require_authentication(self):
+        for endpoint in server.POST_LIMITS:
+            with self.subTest(endpoint=endpoint):
+                self.assertEqual(self.request("POST", endpoint)[0], 401)
+
+    def test_only_loopback_can_be_bound(self):
+        with self.assertRaises(ValueError):
+            LocalServer(("0.0.0.0", 0), server.Handler, root=self.server.root)

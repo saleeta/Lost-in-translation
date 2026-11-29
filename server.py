@@ -638,6 +638,9 @@ class Handler(LocalHandler):
             self.send_header("Cache-Control", "no-store")
         elif self.command == "GET" and self.path.split("?")[0].endswith((".html", ".js", ".css", ".riv", "/")):
             self.send_header("Cache-Control", "no-cache")
+        static_file = getattr(self, "static_file", None)
+        if static_file and static_file.suffix.lower() == ".svg":
+            self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
@@ -671,10 +674,10 @@ class Handler(LocalHandler):
             if not self.authorized():
                 return self.session_required()
             with self.server.provider_slot() as denied:
-                return self.overloaded(denied) if denied else self.voice_test()
+                return self.overloaded(denied) if denied else self._voice_test()
         return super().do_GET()
 
-    def voice_test(self):
+    def _voice_test(self):
         if not GRADIUM_KEY:
             return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
         try:
@@ -701,7 +704,7 @@ class Handler(LocalHandler):
                 if not self.same_origin():
                     return self.send_error(403)
                 data = self.json_object(self.read_body(128, "application/json"))
-                if not self.token_matches(data.get("token")):
+                if not self.matches_secret(data.get("token"), self.server.connection_code):
                     return self.session_required()
                 cookie = f"{self.server.cookie_name}={self.server.api_token}; Path=/api; HttpOnly; SameSite=Strict"
                 return self.send_json({"connected": True}, headers=(("Set-Cookie", cookie),))
@@ -717,10 +720,10 @@ class Handler(LocalHandler):
         except BodyError as error:
             return self.send_json({"error": str(error)}, error.status)
 
-        with self.server.provider_slot(draw=self.path == "/api/draw") as denied:
-            return self.overloaded(denied) if denied else self.provider_post(data)
+        with self.server.provider_slot(draw=self.path == "/api/draw", live=self.path == "/api/live/token") as denied:
+            return self.overloaded(denied) if denied else self._provider_post(data)
 
-    def provider_post(self, data):
+    def _provider_post(self, data):
         if self.path == "/api/boss-tts":
             if not has_boss_voice():
                 return self.send_json({"error": "no boss voice provider configured"}, 503)
@@ -846,5 +849,5 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8642))
     srv = LocalServer(("127.0.0.1", port), Handler, root=ROOT, draw_workers=max(1, min(MAX_UPSTREAM, 4)))
     port = srv.server_address[1]
-    print(f"Open this local link to enable drawing and voice: http://localhost:{port}/connect#{srv.api_token}", flush=True)
+    print(f"Open this local link to enable drawing and voice: http://localhost:{port}/connect#{srv.connection_code}", flush=True)
     srv.serve_forever()

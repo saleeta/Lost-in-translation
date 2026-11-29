@@ -21,20 +21,84 @@
     if(!svgCache[url]) svgCache[url] = fetch(url, {cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error(url+' '+r.status); return r.text(); });
     return svgCache[url];
   }
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const TAGS = new Set('svg g path rect circle ellipse line polyline polygon defs linearGradient radialGradient stop text tspan title desc'.split(' '));
+  const TEXT = new Set(['text','tspan','title','desc']);
+  const GRADIENT = new Set(['linearGradient','radialGradient']);
+  const NUMERIC = new Set('viewBox x y x1 x2 y1 y2 cx cy r rx ry fx fy fr dx dy width height offset opacity fill-opacity stroke-opacity stop-opacity stroke-width stroke-dasharray stroke-dashoffset stroke-miterlimit points font-size'.split(' '));
+  const ENUMS = {
+    'fill-rule': /^(?:nonzero|evenodd)$/,
+    'stroke-linecap': /^(?:butt|round|square)$/,
+    'stroke-linejoin': /^(?:miter|round|bevel)$/,
+    'gradientUnits': /^(?:userSpaceOnUse|objectBoundingBox)$/,
+    'spreadMethod': /^(?:pad|reflect|repeat)$/,
+    'text-anchor': /^(?:start|middle|end)$/,
+    'preserveAspectRatio': /^(?:none|x(?:Min|Mid|Max)Y(?:Min|Mid|Max)(?: (?:meet|slice))?)$/,
+  };
+  const ID = /^[a-zA-Z_][\w.-]{0,127}$/;
+  const COLOR = /^(?:#[\da-f]{3,8}|[a-z]{1,24}|(?:rgba?|hsla?)\([\d.%\s+,\/-]+\))$/i;
+  const PAINT = /^url\(\s*#([a-zA-Z_][\w.-]{0,127})\s*\)$/;
+  const TRANSFORM = /^(?:\s*(?:matrix|translate|scale|rotate|skewX|skewY)\([\d.eE+,\s-]+\)\s*,?)+$/;
+
+  function drawingAttribute(name, value, tag){
+    if(NUMERIC.has(name)) return /^[\d.eE+,%\s-]+$/.test(value);
+    if(name==='d') return /^[MmZzLlHhVvCcSsQqTtAa\d.,eE+\s-]+$/.test(value);
+    if(name==='transform' || name==='gradientTransform') return value.length<=512 && TRANSFORM.test(value);
+    if(name==='data-component-id') return tag==='g' && /^[\w.-]{1,128}$/.test(value);
+    return Object.hasOwn(ENUMS, name) && ENUMS[name].test(value);
+  }
+
   let uid = 0;
   function parse(raw){
-    const m = raw.match(/<svg[\s\S]*<\/svg>/i); if(!m) throw new Error('no svg');
-    const p = 'r'+(++uid);
-    const doc = new DOMParser().parseFromString(m[0].replace(/id="component-/g,`id="${p}-c-`),'image/svg+xml');
-    const svg = doc.documentElement;
-    svg.querySelectorAll('script,foreignObject').forEach(n=>n.remove());
-    svg.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
-    svg.querySelectorAll('g[data-component-id]').forEach(g=>{
-      const c = doc.createTreeWalker(g, NodeFilter.SHOW_COMMENT).nextNode();
-      if(c) g.setAttribute('data-label', c.nodeValue.trim());
-    });
-    svg.removeAttribute('width'); svg.removeAttribute('height');
-    return document.importNode(svg, true);
+    if(typeof raw!=='string' || /<!\s*(?:DOCTYPE|ENTITY)/i.test(raw)) throw new Error('Invalid SVG');
+    const doc = new DOMParser().parseFromString(raw, 'image/svg+xml');
+    const root = doc.documentElement;
+    if(root.namespaceURI!==SVG_NS || root.localName!=='svg' || doc.getElementsByTagName('parsererror').length)
+      throw new Error('Malformed SVG');
+
+    // Create fresh nodes. Styles, foreign namespaces, events and external references are never imported.
+    const prefix = 'rig-' + (++uid) + '-';
+    const ids = new Map(), references = [];
+    function copy(source, depth=0){
+      if(depth > 48) throw new Error('SVG is nested too deeply');
+      if(source.namespaceURI!==SVG_NS || !TAGS.has(source.localName)) return null;
+      const tag = source.localName, target = document.createElementNS(SVG_NS, tag);
+      const id = source.getAttribute('id');
+      if(GRADIENT.has(tag) && id && ID.test(id) && !ids.has(id)){
+        ids.set(id, prefix + ids.size);
+        target.setAttribute('id', ids.get(id));
+      }
+      for(const attr of source.attributes){
+        if(attr.namespaceURI) continue;
+        const {name, value} = attr;
+        if(source===root && (name==='width' || name==='height')) continue;
+        if(name==='fill' || name==='stroke' || name==='stop-color'){
+          if(COLOR.test(value)) target.setAttribute(name, value);
+          else if(name!=='stop-color'){
+            const match = PAINT.exec(value);
+            if(match) references.push([target, name, match[1]]);
+          }
+        } else if(drawingAttribute(name, value, tag)) target.setAttribute(name, value);
+      }
+      if(target.hasAttribute('data-component-id')){
+        const comment = doc.createTreeWalker(source, NodeFilter.SHOW_COMMENT).nextNode();
+        if(comment) target.setAttribute('data-label', comment.nodeValue.trim().slice(0,160));
+      }
+      for(const child of source.childNodes){
+        if(child.nodeType===Node.ELEMENT_NODE){
+          const safe = copy(child, depth+1);
+          if(safe) target.append(safe);
+        } else if(child.nodeType===Node.TEXT_NODE && TEXT.has(tag)){
+          target.append(document.createTextNode(child.textContent));
+        }
+      }
+      return target;
+    }
+    const svg = copy(root);
+    for(const [node, name, id] of references){
+      if(ids.has(id)) node.setAttribute(name, 'url(#' + ids.get(id) + ')');
+    }
+    return svg;
   }
 
   // wrap a part's children so a feature animation (blink, frown) can stack on top of the head animation

@@ -3,6 +3,7 @@
 # python
 __pycache__/
 *.pyc
+/tools/node_modules/
 # music tracks (may be copyrighted: keep them out of the repo)
 assets/audio/*.mp3
 assets/audio/*.wav

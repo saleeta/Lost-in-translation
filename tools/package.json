@@ -1,0 +1,10 @@
+{
+  "name": "sprachwelt-tools",
+  "private": true,
+  "scripts": {
+    "check:level": "node check_level.js"
+  },
+  "devDependencies": {
+    "acorn": "8.19.0"
+  }
+}

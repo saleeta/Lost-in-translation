@@ -203,6 +203,7 @@
 <div id="tip"></div>
 
 <script src="js/dom.js"></script>
+<script src="rig.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const stage = $('#stage'), backdrop = $('#backdrop'), narr = $('#narr');
@@ -275,21 +276,6 @@ function pump(){
   queueLabel();
 }
 function queueLabel(){ const n = running+queue.length; $('#queueLabel').textContent = n ? `✎ drawing ${n}…` : ''; }
-
-function cleanSvg(raw, prefix){
-  const m = raw.match(/<svg[\s\S]*<\/svg>/i); if(!m) throw new Error('no svg in response');
-  const doc = new DOMParser().parseFromString(m[0].replace(/id="component-/g,`id="${prefix}-c-`),'image/svg+xml');
-  const svg = doc.documentElement;
-  if(svg.nodeName !== 'svg') throw new Error('bad svg');
-  svg.querySelectorAll('script,foreignObject').forEach(n=>n.remove());
-  svg.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
-  svg.querySelectorAll('g[data-component-id]').forEach(g=>{
-    const c = doc.createTreeWalker(g, NodeFilter.SHOW_COMMENT).nextNode();
-    if(c) g.setAttribute('data-label', c.nodeValue.trim());
-  });
-  svg.removeAttribute('width'); svg.removeAttribute('height');
-  return document.importNode(svg,true);
-}
 
 /* ================= placement heuristics ================= */
 let slot = 0; const SLOTS=[50,26,74,38,62,14,86];
@@ -387,7 +373,7 @@ function setBackdrop(text){
   backdrop.style.opacity = .25;
   const L = entry(text,'backdrop');
   enqueue({prompt:promptFor('backdrop',text),
-    done:svg=>{ if(!layers.includes(L)) return; backdrop.replaceChildren(cleanSvg(svg,'bg')); backdrop.style.opacity = 1; L.status='ready'; renderList(); },
+    done:svg=>{ if(!layers.includes(L)) return; backdrop.replaceChildren(Rig.parse(svg)); backdrop.style.opacity = 1; L.status='ready'; renderList(); },
     fail:e=>{ backdrop.style.opacity = 1; L.status='error'; L.err=e.message; renderList(); }});
 }
 function addObject(text, kind, pos, name){
@@ -406,7 +392,7 @@ function drawLayer(L, reroll){
       L.pend?.remove(); L.pend=null;
       const el = L.el || document.createElement('div');
       el.className = 'layer' + (L.kind==='twist' ? ' twist' : '');
-      const wrap = document.createElement('div'); wrap.className='shadow'; wrap.append(cleanSvg(svg,'L'+L.id));
+      const wrap = document.createElement('div'); wrap.className='shadow'; wrap.append(Rig.parse(svg));
       el.replaceChildren(wrap);
       if(L.name){ const t=document.createElement('div'); t.className='tag'; t.textContent=L.name; el.append(t); }
       if(!L.el){ L.el = el; stage.insertBefore(el, $('#caption')); wire(L); }
