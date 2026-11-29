@@ -1,0 +1,17 @@
+# Local ClickHouse for Lost in Translation's analytics: `docker compose up -d clickhouse`
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    ports:
+      - "127.0.0.1:8123:8123"   # HTTP interface (the game server talks to this)
+    environment:
+      CLICKHOUSE_DB: lost_in_translation
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ""
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+volumes:
+  clickhouse-data:

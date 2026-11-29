@@ -676,6 +676,19 @@
   /* a small lesson (animals, dog) is its own page: the bakery and its tools are not shown behind it */
   body.is-mini #arenaViewport #stage{display:none!important}
   body.is-mini .side-overlay, body.is-mini .bossbar, body.is-mini .shopping-strip{display:none!important}   /* bakery-only tools stay in the bakery */
+  /* Learning stats (ClickHouse) */
+  .stats-panel{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#1a0f0acc;padding:20px}
+  .sp-card{position:relative;width:min(760px,100%);max-height:88vh;overflow:auto;background:#fbf3e4;color:#3a2516;border-radius:18px;
+    border:3px solid #c99a4a;box-shadow:0 8px 0 #2a170d,0 20px 60px #0008;padding:22px 26px;font-family:Nunito,system-ui,sans-serif}
+  .sp-card h2{margin:0 0 4px;font-size:26px}.sp-card h3{margin:14px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#8a5a2b}
+  .sp-sub{margin:0 0 12px;color:#7a5a40}.sp-close{position:absolute;top:12px;right:14px;border:0;background:none;font-size:20px;cursor:pointer;color:#7a5a40}
+  .sp-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sp-tiles div{background:#fff;border:2px solid #ead7b5;border-radius:12px;padding:10px;text-align:center}
+  .sp-tiles b{display:block;font-size:26px;color:#c8382a}.sp-tiles small{color:#7a5a40}
+  .sp-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.sp-card ol{margin:0;padding:0;list-style:none}
+  .sp-card li{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px dashed #e3cfaa}.sp-card li span{flex:1}.sp-card li b{color:#c8382a}
+  .sp-empty{color:#9a7a5a;font-style:italic}.sp-agents{width:100%;border-collapse:collapse;font-size:14px}
+  .sp-agents th,.sp-agents td{text-align:left;padding:5px 6px;border-bottom:1px solid #ead7b5}.sp-agents th{color:#8a5a2b}
+  @media (max-width:640px){.sp-tiles{grid-template-columns:repeat(2,1fr)}.sp-cols{grid-template-columns:1fr}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="animal-lesson.css?v=fusion">
@@ -1239,11 +1252,12 @@ body.is-mini #stageWrap .hud-overlay { grid-template-columns:auto minmax(0,1fr) 
 <script src="js/character-agent.js?v=fast"></script>
 <script src="js/agents.js?v=fast"></script>
 <script src="js/bubble.js?v=20261128211334"></script>
-<script src="js/boss.js?v=pace"></script>
+<script src="js/boss.js?v=ch"></script>
 <script src="js/animal-fusion.js?v=mix-features-2"></script>
 <script src="js/animal-lesson.js?v=arena"></script>
 <script src="js/prepositions.js?v=arena"></script>
-<script src="js/game.js?v=fast2"></script>
+<script src="js/analytics.js?v=ch"></script>
+<script src="js/game.js?v=ch"></script>
 <script src="js/request-mode.js?v=game-audio"></script>
 <script src="js/dialogue.js?v=boss-dialogue"></script>
 <script src="js/live-caption.js?v=arena"></script>

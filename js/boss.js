@@ -168,6 +168,7 @@
     const {lesson, contract, runStep} = o, B = lesson.boss, game = o.run;
     const sub = o.reason==='hp' ? 'Out of health! Win this to get back in the game.' : 'Three mistakes. Frau Krüger has had enough.';
     window.dispatchEvent(new CustomEvent('sprachwelt-boss',{detail:true}));   // the shop music is silent from here
+    window.Analytics?.boss('started', game.hp);
     window.Dialogue?.log('narrator', B.title, 'Boss fight', {lang:'de'});
     window.Dialogue?.narrate(sub);
     cue('bossEnter');
@@ -272,6 +273,7 @@
       music.stop();
       window.dispatchEvent(new CustomEvent('sprachwelt-boss',{detail:false}));
       Scoring.bossResult(game, true); o.hud(true, 25);
+      window.Analytics?.boss('won', game.hp);
       cue('victory');
       confetti();
       await say(B.victory.who, B.victory.text);
@@ -282,6 +284,7 @@
       return true;
     }
     Scoring.bossResult(game, false); o.hud(true);
+    window.Analytics?.boss('lost', game.hp);
     music.stop();
     await koScreen();
     blood(0);

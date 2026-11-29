@@ -93,7 +93,9 @@
     penalize(kind, label){
       if(!run || !lessonActive || document.body.classList.contains('boss-mode')) return false;
       if(Date.now() - lastPenalty < ONE_LOSS_MS) return false;
+      const hpBefore = run.hp;
       afterLoss(Scoring.penalize(run, kind), label);
+      window.Analytics?.loss({mistake:kind, cost:hpBefore - run.hp, hp:run.hp, label});
       if(Scoring.bossCheck(run) && stepSignal){ bossPending = true; stepSignal.abort(); }
       return true;
     },
@@ -297,6 +299,8 @@
         // pronunciation: the right words said wrongly is a (smaller) mistake, with a tip
         const sounds = (u?.pronunciation || []).filter(p=>p.said && p.word && p.said.toLowerCase()!==p.word.toLowerCase());
         const soundTip = sounds.map(p=>`You said „${p.said}“, it's „${p.word}“: ${p.tip}`).join(' ');
+        window.Analytics?.turn({verdict: sounds.length && v.verdict==='correct' ? 'pronunciation' : v.verdict, said: u?.heard || res.transcript,
+          meant: u?.meant, detectedLang: u?.language, mispronounced: sounds.map(p=>p.said), reason: v.reason, hp: run?.hp});
         if(sounds.length && ctx.mode==='lesson' && v.verdict==='correct'){
           const l = window.Cast ? Cast.line(npcOf(), 'pronunciation') : {text:'Wie bitte? Noch einmal. Langsam und laut.'};
           await onWrong(res.transcript, soundTip, null, 'pronunciation', {line:l.text, expr:'annoyed'});
@@ -656,11 +660,13 @@
             ${ls.n===1 && best ? html`<span class="lesson-best">Best: ${'★'.repeat(best.bestStars)}${'☆'.repeat(3-best.bestStars)} · ${best.bestXp} XP</span>` : ''}
           </button>`)}
       </div>
+      <p class="lead" style="margin-top:14px"><button type="button" id="statsBtn" class="ghost">📊 Learning stats</button></p>
       <p class="lead" style="margin-top:14px">🔊 Voice: <b>${{gradium:'Gradium (natural German voices + speech input)', browser:'your browser\'s German voice', text:'text only (no German voice found)'}[Voice.mode()]}</b></p>`);
     m.querySelector('[data-n="0"]').onclick = ()=>openMini('Welches Tier ist das?', (arena, controls, exit)=>AnimalLesson.start(arena, exit, {controls}));
     m.querySelector('[data-n="fusion"]').onclick = ()=>openMini('Tier-Mix', (arena, controls, exit)=>AnimalLesson.start(arena, exit, {fusion:true, controls}));
     m.querySelector('[data-n="prep"]').onclick = ()=>openMini('Wo ist der Hund?', (arena, controls, exit)=>window.PrepLesson.start(arena, exit, controls));
     m.querySelector('[data-n="1"]').onclick = ()=>{ cue('select'); closeOverlay(); if(window.Music) Music.start(); playLesson(); };
+    m.querySelector('#statsBtn').onclick = ()=>window.Analytics?.showStats();
   }
 
   function endScreen(){

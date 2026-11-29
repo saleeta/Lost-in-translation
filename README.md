@@ -133,6 +133,17 @@ Gradium has no emotion knob, so the server builds moods from delivery controls: 
 - The **boss** is Frau Krüger herself, not a different drawing. Her hair strands rise one by one and turn gold, her arms are a two-bone Rive rig holding golden utensils in a fighting guard, and the gloom, embers, cracks and red-eyed fury are all driven by a single `rage` input.
 - Build pipeline: `tools/rive_build_*.mjs` → `rive-mcp-server` → `assets/rive/*.riv`.
 
+## Memory: ClickHouse
+
+Every answer you give, every bit of health you lose, every boss fight and every agent call streams into **ClickHouse**:
+
+- **Learning analytics.** Where your health goes (grammar? *ähm*? making her wait?), which words you keep mispronouncing, how often you slip into English, and your boss record. Open **📊 Learning stats** on the lesson page to see it.
+- **Agent observability.** Every call to every agent is timed, so the stats show calls, p50 and p95 latency, and success rate per agent. That's how we keep the conversation real-time.
+- **Never in the way.** Events are queued in memory and written in batches (`JSONEachRow` over ClickHouse's HTTP interface) by a background thread. If ClickHouse is down or not configured, the game plays exactly the same.
+- **Schema:** one `MergeTree` table, `events`, partitioned by month and ordered by `(kind, lesson, ts)`, with a 180-day TTL. Mispronounced words are an `Array(String)` that `ARRAY JOIN` turns into a practice list, and latencies come from `quantile()`.
+
+Configure it with `CLICKHOUSE_URL`, `CLICKHOUSE_USER` and `CLICKHOUSE_PASSWORD` in `.env` (ClickHouse Cloud: `https://<host>:8443`), or run one locally with `docker compose up -d clickhouse`. The database and table are created automatically.
+
 ## Brains: Gemini, for the agents only
 
 Gemini is the language model behind the agents (understanding, scene judgement, Frau Krüger's replies, translation), using structured JSON output for every call. It doesn't draw and it doesn't speak.
@@ -157,7 +168,7 @@ The local server serves the game, keeps every API key on the server, and only an
 **Checks**
 
 ```bash
-python -m pytest tests/                          # server: auth, limits, endpoints
+python -m pytest tests/                          # server (auth, limits, endpoints) + ClickHouse pipeline
 npm --prefix tools ci --ignore-scripts
 npm --prefix tools run check:level               # content: level vocabulary + drawings
 ```
@@ -176,7 +187,7 @@ npm --prefix tools run check:level               # content: level vocabulary + d
 | `js/voice.js` · `js/translate.js` · `js/dialogue.js` | Voices, the translate toggle, the conversation box |
 | `director.js` · `stage.js` | What happens on stage, where props go and how big they are |
 | `content/` | Everything language- and level-specific |
-| `server.py` | Static files, auth, and the provider endpoints (F13, Gradium, Gemini) |
+| `server.py` · `analytics.py` | Static files, auth, the provider endpoints (F13, Gradium, Gemini), and the ClickHouse event pipeline |
 | `tools/` | Asset generation (F13), Rive rig builders, the level checker |
 
 ---

@@ -282,6 +282,13 @@ def intensify(text, level):
     return t
 
 
+# ---------- Analytics: every turn and agent call streams into ClickHouse (analytics.py) ----------
+import analytics
+CLICKHOUSE = analytics.from_env(lambda k: env_any(k))
+AGENT_NAMES = {"/api/understand": "understanding", "/api/character": "character", "/api/agent": "scene",
+               "/api/translate": "translator", "/api/tts": "voice", "/api/boss-tts": "boss-voice", "/api/stt": "speech-to-text",
+               "/api/draw": "image"}
+
 # ---------- Character agent: one conversational turn for a character (persona + memory + mood) ----------
 CONVERSE_SCHEMA = {
     "type": "OBJECT",
@@ -479,6 +486,7 @@ POST_LIMITS = {
     "/api/boss-tts": 4000, "/api/understand": 6_000_000,
     "/api/character": 30000, "/api/agent": 20000, "/api/translate": 4000,
     "/api/tts": 4000, "/api/stt": 8_000_000, "/api/draw": 4000,
+    "/api/events": 64_000,
 }
 CONNECT_PAGE = b"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect to Sprachwelt</title>
@@ -503,6 +511,10 @@ class Handler(LocalHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
+    def send_response(self, code, message=None):
+        self.last_status = code
+        return super().send_response(code, message)
+
     def send_json(self, obj, code=200, headers=()):
         payload = json.dumps(obj).encode()
         self.send_response(code)
@@ -524,6 +536,16 @@ class Handler(LocalHandler):
             self.end_headers()
             self.wfile.write(CONNECT_PAGE)
             return
+        if self.path.split("?")[0] == "/api/stats":
+            if not self.authorized():
+                return self.session_required()
+            if not CLICKHOUSE:
+                return self.send_json({"analytics": "off"})
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                return self.send_json({"analytics": "clickhouse", **CLICKHOUSE.stats(qs.get("session", [""])[0])})
+            except Exception as e:
+                return self.send_json({"analytics": "clickhouse", "error": str(e) or type(e).__name__}, 503)
         if self.path == "/api/voice/status":
             connected = self.authorized()
             return self.send_json({"gradium": connected and bool(GRADIUM_KEY), "agent": connected and bool(GEMINI_KEY),
@@ -579,8 +601,30 @@ class Handler(LocalHandler):
         except BodyError as error:
             return self.send_json({"error": str(error)}, error.status)
 
-        with self.server.provider_slot(draw=self.path == "/api/draw") as denied:
-            return self.overloaded(denied) if denied else self._provider_post(data)
+        if self.path == "/api/events":
+            return self._events(data)
+        started = time.monotonic()
+        try:
+            with self.server.provider_slot(draw=self.path == "/api/draw") as denied:
+                return self.overloaded(denied) if denied else self._provider_post(data)
+        finally:
+            # agent observability: which agent, how long, did it work
+            if CLICKHOUSE and self.path in AGENT_NAMES:
+                status = getattr(self, "last_status", 0)
+                CLICKHOUSE.track(kind="agent", agent=AGENT_NAMES[self.path], latency_ms=int((time.monotonic() - started) * 1000),
+                                 ok=int(200 <= status < 300), detail=str(status))
+
+    def _events(self, data):
+        if not CLICKHOUSE:
+            return self.send_json({"stored": 0, "analytics": "off"})
+        session = str(data.get("session", ""))[:64]
+        common = {k: data.get(k) for k in ("lesson", "language", "level") if data.get(k) is not None}
+        events = data.get("events") if isinstance(data.get("events"), list) else []
+        stored = 0
+        for ev in events[:200]:
+            if isinstance(ev, dict) and ev.get("kind") in analytics.KINDS - {"agent"}:
+                CLICKHOUSE.track(**{**common, **ev, "session": session}); stored += 1
+        return self.send_json({"stored": stored, "analytics": "clickhouse"})
 
     def _provider_post(self, data):
         if self.path == "/api/boss-tts":
