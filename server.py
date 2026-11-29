@@ -1,9 +1,9 @@
-"""Tiny local server: serves index.html and proxies drawing requests to the espresso model.
-Run:  python server.py   then open http://localhost:8642
+"""Local game server and authenticated provider proxy.
+Run python server.py and open the local connection link printed in the terminal.
 """
 import json, os, threading, time, urllib.request, urllib.error, urllib.parse
 import xml.etree.ElementTree as ET
-from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from local_http import BodyError, LocalHandler, LocalServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -616,55 +616,115 @@ def understand(ctx):
     key = hashlib.sha256(json.dumps(ctx, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return single_flight(("understand", key), lambda: _understand(dict(ctx)))
 
-class Handler(SimpleHTTPRequestHandler):
+POST_LIMITS = {
+    "/api/boss-tts": 4000, "/api/live/token": 0, "/api/understand": 6_000_000,
+    "/api/character": 30000, "/api/agent": 20000,
+    "/api/tts": 4000, "/api/stt": 8_000_000, "/api/draw": 4000,
+}
+CONNECT_PAGE = b"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect to Sprachwelt</title>
+<h1>Connect to Sprachwelt</h1><p id="status">Open the connection link printed by the local server.</p>
+<script src="/js/local-connect.js" defer></script></html>"""
+
+
+class Handler(LocalHandler):
     # the vendored Rive runtime streams its WebAssembly only with the right type
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".riv": "application/octet-stream"}
+    extensions_map = {**LocalHandler.extensions_map, ".wasm": "application/wasm", ".riv": "application/octet-stream"}
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
     def end_headers(self):
-        # always re-check pages, scripts and styles, so code updates show up without a hard refresh
-        if self.command == "GET" and self.path.split("?")[0].endswith((".html", ".js", ".css", ".riv", "/")):
+        if self.path.startswith("/api/") or self.path == "/connect":
+            self.send_header("Cache-Control", "no-store")
+        elif self.command == "GET" and self.path.split("?")[0].endswith((".html", ".js", ".css", ".riv", "/")):
             self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
-    def send_json(self, obj, code=200):
+    def send_json(self, obj, code=200, headers=()):
         payload = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
+        for name, value in headers:
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(payload)
 
     def do_GET(self):
-        if self.path.startswith("/.env"):
-            return self.send_error(404)
-        if self.path == "/api/voice/status":
-            return self.send_json({"gradium": bool(GRADIUM_KEY), "agent": bool(GEMINI_KEY), "bossVoice": has_boss_voice(), "bossProvider": BOSS_VOICE_PROVIDER})
-        if self.path == "/api/voice/test":
-            # plays a short line with Frau Krüger's voice: open http://localhost:8642/api/voice/test to verify Gradium
-            if not GRADIUM_KEY:
-                return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
-            try:
-                audio = gradium_tts("Guten Morgen! Herzlich willkommen in der Bäckerei.", "krueger")
-            except urllib.error.HTTPError as e:
-                return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
-            except Exception as e:
-                return self.send_json({"error": str(e)}, 500)
+        self.read_timer.cancel()
+        if self.path == "/connect":
             self.send_response(200)
-            self.send_header("Content-Type", "audio/wav")
-            self.send_header("Content-Length", str(len(audio)))
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(CONNECT_PAGE)))
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             self.end_headers()
-            self.wfile.write(audio)
+            self.wfile.write(CONNECT_PAGE)
             return
+        if self.path == "/api/voice/status":
+            connected = self.authorized()
+            return self.send_json({"gradium": connected and bool(GRADIUM_KEY), "agent": connected and bool(GEMINI_KEY),
+                                   "bossVoice": connected and has_boss_voice(), "bossProvider": BOSS_VOICE_PROVIDER,
+                                   "connected": connected})
+        if self.path == "/api/voice/test":
+            if not self.authorized():
+                return self.session_required()
+            with self.server.provider_slot() as denied:
+                return self.overloaded(denied) if denied else self.voice_test()
         return super().do_GET()
 
+    def voice_test(self):
+        if not GRADIUM_KEY:
+            return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
+        try:
+            audio = gradium_tts("Guten Morgen! Herzlich willkommen in der Bäckerei.", "krueger")
+        except urllib.error.HTTPError as e:
+            return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
+        except Exception as e:
+            return self.send_json({"error": str(e)}, 500)
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Length", str(len(audio)))
+        self.end_headers()
+        self.wfile.write(audio)
+
+    def overloaded(self, status):
+        return self.send_json({"error": "Local provider capacity reached. Try again shortly."}, status, (("Retry-After", "3"),))
+
+    def session_required(self):
+        return self.send_json({"error": "Open the connection link printed by the local server."}, 401)
+
     def do_POST(self):
+        try:
+            if self.path == "/connect":
+                if not self.same_origin():
+                    return self.send_error(403)
+                data = self.json_object(self.read_body(128, "application/json"))
+                if not self.token_matches(data.get("token")):
+                    return self.session_required()
+                cookie = f"{self.server.cookie_name}={self.server.api_token}; Path=/api; HttpOnly; SameSite=Strict"
+                return self.send_json({"connected": True}, headers=(("Set-Cookie", cookie),))
+
+            limit = POST_LIMITS.get(self.path)
+            if limit is None:
+                return self.send_error(404)
+            if not self.authorized():
+                return self.session_required()
+            is_audio = self.path == "/api/stt"
+            body = self.read_body(limit, "audio/wav" if is_audio else "application/json" if limit else None)
+            data = body if is_audio else self.json_object(body) if limit else {}
+        except BodyError as error:
+            return self.send_json({"error": str(error)}, error.status)
+
+        with self.server.provider_slot(draw=self.path == "/api/draw") as denied:
+            return self.overloaded(denied) if denied else self.provider_post(data)
+
+    def provider_post(self, data):
         if self.path == "/api/boss-tts":
             if not has_boss_voice():
                 return self.send_json({"error": "no boss voice provider configured"}, 503)
             try:
-                data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4000)))
                 text = str(data.get("text", "")).strip()[:400]
                 if not text: raise ValueError("empty text")
                 anger = max(0, min(int(data.get("anger", 0)), 4))
@@ -694,7 +754,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GEMINI_KEY:
                 return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
             try:
-                ctx = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 6_000_000)))   # a short recording fits
+                ctx = data
                 if not str(ctx.get("heard", "")).strip() and not ctx.get("audio_b64"): raise ValueError("nothing heard")
                 return self.send_json(understand(ctx))
             except urllib.error.HTTPError as e:
@@ -705,7 +765,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GEMINI_KEY:
                 return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
             try:
-                ctx = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 30000)))
+                ctx = data
                 if not isinstance(ctx, dict) or not str(ctx.get("learnerSaid", "")).strip():
                     raise ValueError("bad request")
                 return self.send_json(gemini_converse(ctx))
@@ -717,7 +777,6 @@ class Handler(SimpleHTTPRequestHandler):
             if not GEMINI_KEY:
                 return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
             try:
-                data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 20000)))
                 task = str(data.get("task", ""))[:20]
                 ctx = data.get("context") or {}
                 if task not in ("request", "turn") or not isinstance(ctx, dict):
@@ -731,7 +790,6 @@ class Handler(SimpleHTTPRequestHandler):
             if not GRADIUM_KEY:
                 return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
             try:
-                data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
                 text, who, mood = str(data.get("text", ""))[:400], str(data.get("who", "krueger")), str(data.get("mood", ""))
                 # Frau Krüger in the lesson: her voice gets more annoyed with every mistake (prompted delivery)
                 if who == "krueger" and mood != "boss" and "annoy" in data:
@@ -752,10 +810,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GRADIUM_KEY:
                 return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
             try:
-                n = int(self.headers.get("Content-Length", 0))
-                if n > 8_000_000:
-                    raise ValueError("recording too long")
-                return self.send_json({"text": gradium_stt(self.rfile.read(n))})
+                return self.send_json({"text": gradium_stt(data)})
             except urllib.error.HTTPError as e:
                 return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
             except Exception as e:
@@ -763,7 +818,6 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path != "/api/draw":
             return self.send_error(404)
         try:
-            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             prompt = str(data.get("prompt", "")).strip()[:600]
             if not prompt:
                 raise ValueError("empty prompt")
@@ -790,8 +844,7 @@ if __name__ == "__main__":
     if not KEY:
         raise SystemExit("Missing F13_API_KEY or ESPRESSO_API_KEY")
     port = int(os.environ.get("PORT", 8642))
-    print(f"Scene Table running at http://localhost:{port}")
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    srv.daemon_threads = True          # every request on its own thread; slow upstream calls never block others
-    srv.request_queue_size = 64
+    srv = LocalServer(("127.0.0.1", port), Handler, root=ROOT, draw_workers=max(1, min(MAX_UPSTREAM, 4)))
+    port = srv.server_address[1]
+    print(f"Open this local link to enable drawing and voice: http://localhost:{port}/connect#{srv.api_token}", flush=True)
     srv.serve_forever()

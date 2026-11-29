@@ -6,7 +6,7 @@ A language-learning arcade game. Characters and scenes are SVGs drawn by the F13
 
 ```
 cp .env.example .env      # add your F13 key (and optionally a Gradium key)
-python server.py          # → http://localhost:8642/game.html
+python server.py          # open the connection link printed in the terminal
 ```
 
 | Page | What it is |
@@ -14,6 +14,8 @@ python server.py          # → http://localhost:8642/game.html
 | `game.html` | The game: 5 quests, hearts, XP, combo, skill bars, boss fight, end screen |
 | `director.html` | Scene Director demo: who's on stage, objects, expressions, with a decision log |
 | `lab.html` | Reactions Lab: ways to animate espresso characters |
+
+The connection link enables the local provider session for live drawing and voice. Open the new link after restarting the server. Use the same hostname and port from that link when opening the other pages.
 
 ## How it fits together
 
@@ -41,7 +43,7 @@ Characters speak through Gradium (natural German voices) when a key is configure
    ```
    GRADIUM_API_KEY=gsk_...
    ```
-3. Restart `python server.py` and verify: open http://localhost:8642/api/voice/test — you should hear Frau Krüger say "Guten Morgen! Herzlich willkommen in der Bäckerei."
+3. Restart `python server.py` and open the printed connection link. Then open `/api/voice/test` on the same local origin to hear Frau Krüger's greeting.
 
 Defaults: **Marlene** (`GRADIUM_VOICE_KRUEGER`) for Frau Krüger, **Mats** (`GRADIUM_VOICE_JONAS`) for Jonas — both German flagship voices from the Gradium catalog. Swap them by setting the vars in `.env`; browse more at https://studio.gradium.ai/voices/library. The key stays on the server (the browser only talks to `/api/tts`), and without a key the game still works with the browser's German voice and typing.
 

@@ -263,7 +263,7 @@ function promptFor(kind, text){
 }
 
 /* ================= drawing queue ================= */
-const MAX_PARALLEL = 3; let running = 0; const queue = [];
+const MAX_PARALLEL = 2; let running = 0; const queue = [];
 function enqueue(job){ queue.push(job); pump(); }
 function pump(){
   while(running < MAX_PARALLEL && queue.length){
