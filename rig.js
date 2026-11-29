@@ -28,7 +28,7 @@
     const doc = new DOMParser().parseFromString(m[0].replace(/id="component-/g,`id="${p}-c-`),'image/svg+xml');
     const svg = doc.documentElement;
     svg.querySelectorAll('script,foreignObject').forEach(n=>n.remove());
-    svg.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+    [svg, ...svg.querySelectorAll('*')].forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
     svg.querySelectorAll('g[data-component-id]').forEach(g=>{
       const c = doc.createTreeWalker(g, NodeFilter.SHOW_COMMENT).nextNode();
       if(c) g.setAttribute('data-label', c.nodeValue.trim());

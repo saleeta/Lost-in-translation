@@ -59,6 +59,10 @@ def complete_svg(svg):
     except (ET.ParseError, ValueError):
         return False
     ns = "{http://www.w3.org/2000/svg}"
+    # reject event-handler attributes on any element, including the root (root.iter() yields the root itself)
+    for node in root.iter():
+        if any(k.rpartition("}")[2].lower().startswith("on") for k in node.attrib):
+            return False
     shapes = {ns + tag for tag in ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "use")}
     return root.tag == ns + "svg" and any(node.tag in shapes for node in root.iter())
 

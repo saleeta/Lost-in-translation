@@ -282,7 +282,7 @@ function cleanSvg(raw, prefix){
   const svg = doc.documentElement;
   if(svg.nodeName !== 'svg') throw new Error('bad svg');
   svg.querySelectorAll('script,foreignObject').forEach(n=>n.remove());
-  svg.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+  [svg, ...svg.querySelectorAll('*')].forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
   svg.querySelectorAll('g[data-component-id]').forEach(g=>{
     const c = doc.createTreeWalker(g, NodeFilter.SHOW_COMMENT).nextNode();
     if(c) g.setAttribute('data-label', c.nodeValue.trim());
