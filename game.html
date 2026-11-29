@@ -3,7 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>if(location.protocol==='file:')location.replace('http://127.0.0.1:8642/game.html');</script>
+<script>
+/* File mode must never navigate to a hard-coded loopback address: any local process could bind that port first and
+   impersonate the game under the application's origin. Instead, show instructions; the operator signs in through the
+   private URL (with access token) printed by `python server.py`, which a squatting process cannot know. */
+if(location.protocol==='file:'){
+  try{window.stop();}catch(e){}
+  document.open();
+  document.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sprachwelt</title></head>'
+    +'<body style="font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 16px">'
+    +'<h1>Start the local server first</h1>'
+    +'<p>This game cannot be run directly from a file. Run <code>python server.py</code> and open the private sign-in URL '
+    +'that it prints in the terminal (<code>http://localhost:&lt;port&gt;/?access_token=&hellip;</code>).</p>'
+    +'<p>If the server reports that the port is already in use, another program is occupying it. '
+    +'Do not enter any data in a page served from that port.</p></body></html>');
+  document.close();
+}
+</script>
 <title>Sprachwelt</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800;9..144,900&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
