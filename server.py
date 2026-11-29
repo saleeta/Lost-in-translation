@@ -684,6 +684,10 @@ def understand(ctx):
     key = hashlib.sha256(json.dumps(ctx, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return single_flight(("understand", key), lambda: _understand(dict(ctx)))
 
+# Concurrency cap for /api/stt (upload + Gradium round trip, up to 60 s each); excess requests get an immediate 503.
+MAX_STT_CONCURRENT = max(1, _env_int("F13_MAX_STT", 4))
+_stt_slots = threading.BoundedSemaphore(MAX_STT_CONCURRENT)
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
@@ -938,6 +942,19 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/stt":
             if not GRADIUM_KEY:
                 return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
+            # admission control before any body byte is read: a bounded number of STT requests may be in flight
+            # (receiving the upload or waiting on Gradium); further requests are rejected instead of holding a thread
+            if not _stt_slots.acquire(blocking=False):
+                self.close_connection = True
+                payload = json.dumps({"error": "server busy, retry shortly", "code": "busy"}).encode()
+                self.send_response(503)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Retry-After", "5")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             try:
                 n = self._body_len
                 if n > 8_000_000:
@@ -947,6 +964,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
             except Exception as e:
                 return self.send_json({"error": str(e)}, 500)
+            finally:
+                _stt_slots.release()
         if self.path != "/api/draw":
             return self.send_error(404)
         try:
