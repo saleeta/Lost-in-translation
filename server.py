@@ -586,8 +586,29 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def _targets_env_file(self):
+        """True if the request, after URL-decoding and dot-segment normalisation, resolves to ROOT/.env."""
+        env_path = os.path.join(ROOT, ".env")
+        try:
+            target = self.translate_path(self.path)
+        except Exception:
+            return True
+        if os.path.realpath(target) == os.path.realpath(env_path):
+            return True
+        try:
+            return os.path.exists(target) and os.path.exists(env_path) and os.path.samefile(target, env_path)
+        except OSError:
+            return True
+
+    def send_head(self):
+        # single enforcement point for static GET and HEAD: check the resolved filesystem path, not the raw string
+        if self._targets_env_file():
+            self.send_error(404)
+            return None
+        return super().send_head()
+
     def do_GET(self):
-        if self.path.startswith("/.env"):
+        if self.path.startswith("/.env") or self._targets_env_file():
             return self.send_error(404)
         if self.path == "/api/voice/status":
             return self.send_json({"gradium": bool(GRADIUM_KEY), "agent": bool(GEMINI_KEY), "bossVoice": bool(GEMINI_KEY or ELEVEN_KEY or (GRADIUM_KEY and VOICES.get("krueger_boss"))), "bossProvider": BOSS_VOICE_PROVIDER})
