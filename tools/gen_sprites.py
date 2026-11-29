@@ -28,7 +28,7 @@ import urllib.request
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import safe_base_url, validate_svg
+from common import f13_urlopen, safe_base_url, validate_svg
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV = {}
@@ -71,7 +71,7 @@ def call(prompt):
     body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": prompt}]}).encode()
     req = urllib.request.Request(f"{BASE}/chat/completions", body,
                                  {"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=240) as r:
+    with f13_urlopen(req, timeout=240) as r:
         return json.load(r)["choices"][0]["message"]["content"]
 
 

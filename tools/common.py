@@ -6,7 +6,9 @@
 """
 import os
 import re
+import urllib.error
 import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,6 +40,25 @@ def safe_base_url(url):
     if host not in ALLOWED_HOSTS:
         raise SystemExit(f"Refusing base URL host {host!r}: not on the allowlist in tools/common.py")
     return f"https://{host}{p.path.rstrip('/')}"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: returning None makes urllib surface the 3xx response as an HTTPError."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_F13_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def f13_urlopen(req, timeout):
+    """urlopen for requests carrying the F13 bearer key.
+
+    safe_base_url() only vets the initial URL. Redirects are refused so the Authorization header can
+    never be replayed to a host outside the allowlist (e.g. a 307 Location to an attacker origin).
+    """
+    return _F13_OPENER.open(req, timeout=timeout)
 
 
 _SVG_NS = "http://www.w3.org/2000/svg"

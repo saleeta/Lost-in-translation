@@ -32,6 +32,11 @@ def safe_upstream(url, allowed_hosts):
 BASE = safe_upstream(ENV.get("F13_BASE_URL", "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1"),
                      {"ls-espresso-openai-yezmxbhcwq-ew.a.run.app"})
 MODEL = ENV.get("F13_MODEL", "espresso")
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: the F13 bearer key must not be replayed to a host outside the allowlist."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+_F13_OPENER = urllib.request.build_opener(_NoRedirect)
 MAX_UPSTREAM = int(ENV.get("F13_MAX_PARALLEL", 2))   # the API returns 429 above ~3 parallel requests
 
 cache, cache_lock = {}, threading.Lock()
@@ -76,7 +81,7 @@ def call_api(prompt):
                                  {"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
     _space_requests()
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with _F13_OPENER.open(req, timeout=300) as r:
             svg = json.load(r)["choices"][0]["message"]["content"]
     except urllib.error.HTTPError as e:
         if e.code == 422:

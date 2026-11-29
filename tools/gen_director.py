@@ -6,7 +6,7 @@ Writes assets/cast/<character>/<expression>.svg and assets/de-a2-l1/*.svg; skips
 import json, os, sys, time, re, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, load_env, safe_base_url, safe_path, validate_svg
+from common import ROOT, f13_urlopen, load_env, safe_base_url, safe_path, validate_svg
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
 
@@ -45,7 +45,7 @@ MONSTER = {
 def call(prompt):
     body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": prompt}]}).encode()
     req = urllib.request.Request(f"{BASE}/chat/completions", body, {"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=240) as r:
+    with f13_urlopen(req, timeout=240) as r:
         return json.load(r)["choices"][0]["message"]["content"]
 
 def gen(rel, prompt, required_labels=()):
