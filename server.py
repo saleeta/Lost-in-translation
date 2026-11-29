@@ -606,8 +606,18 @@ def live_token():
     from datetime import datetime, timedelta, timezone
     now = datetime.now(timezone.utc)
     fmt = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    model_name = LIVE_MODEL if LIVE_MODEL.startswith("models/") else f"models/{LIVE_MODEL}"
+    # Provider-side constraints: the token can only open a Live session with the configured model,
+    # audio output and voice; a client-supplied setup that deviates from these is rejected by Gemini.
     body = json.dumps({"uses": 1, "expireTime": fmt(now + timedelta(minutes=30)),
-                       "newSessionExpireTime": fmt(now + timedelta(minutes=2))}).encode()
+                       "newSessionExpireTime": fmt(now + timedelta(minutes=2)),
+                       "bidiGenerateContentSetup": {
+                           "model": model_name,
+                           "generationConfig": {
+                               "responseModalities": ["AUDIO"],
+                               "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": LIVE_VOICE}}},
+                           },
+                       }}).encode()
     req = urllib.request.Request(f"{GEMINI_BASE}/auth_tokens", body, {"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=15) as r:
         tok = json.load(r)
