@@ -1,8 +1,9 @@
 """Tiny local server: serves index.html and proxies drawing requests to the espresso model.
 Run:  python server.py   then open http://localhost:8642
 """
-import json, os, threading, time, urllib.request, urllib.error, urllib.parse
+import hmac, json, os, secrets, threading, time, urllib.request, urllib.error, urllib.parse
 import xml.etree.ElementTree as ET
+from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +21,18 @@ def load_env():
 
 ENV = load_env()
 KEY = ENV.get("F13_API_KEY") or ENV.get("ESPRESSO_API_KEY")
+
+# Application-level access secret for /api/*. Loopback reachability is shared with every local user and process, so
+# provider-backed routes additionally require this secret, presented as an HttpOnly SameSite=Strict session cookie.
+# The operator opens the URL printed at startup (…/?access_token=…); the server exchanges it for the cookie.
+# Set F13_ACCESS_TOKEN in .env to make the secret stable across restarts (min. 16 characters); otherwise it is random.
+_configured_token = (ENV.get("F13_ACCESS_TOKEN") or "").strip()
+ACCESS_TOKEN = _configured_token if len(_configured_token) >= 16 else secrets.token_urlsafe(32)
+SESSION_COOKIE = "scene_session"
+
+def _token_ok(candidate):
+    return isinstance(candidate, str) and hmac.compare_digest(candidate.encode("utf-8"), ACCESS_TOKEN.encode("utf-8"))
+
 def safe_upstream(url, allowed_hosts):
     """Outbound calls may only go to HTTPS hosts on an allowlist (stops SSRF via a tampered .env)."""
     p = urllib.parse.urlparse((url or "").strip())
@@ -612,9 +625,46 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         return super().send_head()
 
+    def _authorized(self):
+        """True if the request carries the session cookie issued for the operator's access token."""
+        try:
+            jar = SimpleCookie(self.headers.get("Cookie", ""))
+        except Exception:
+            return False
+        morsel = jar.get(SESSION_COOKIE)
+        return bool(morsel) and _token_ok(morsel.value)
+
+    def _require_auth(self):
+        """Reject unauthenticated callers of /api/* before any provider-backed work happens."""
+        if urllib.parse.urlparse(self.path).path.startswith("/api/") and not self._authorized():
+            self.send_json({"error": "unauthorized"}, 401)
+            return False
+        return True
+
+    def _try_login(self):
+        """Exchange ?access_token=… for the session cookie, then redirect to the same URL without the token."""
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+        supplied = qs.get("access_token")
+        if not supplied or not _token_ok(supplied[0]):
+            return False
+        rest = urllib.parse.urlencode([(k, v) for k, vs in qs.items() if k != "access_token" for v in vs])
+        location = "/" + parsed.path.lstrip("/") + ("?" + rest if rest else "")
+        self.send_response(302)
+        self.send_header("Set-Cookie", f"{SESSION_COOKIE}={ACCESS_TOKEN}; Path=/; HttpOnly; SameSite=Strict")
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        return True
+
     def do_GET(self):
         if self.path.startswith("/.env") or self._targets_env_file():
             return self.send_error(404)
+        if self._try_login():
+            return
+        if not self._require_auth():
+            return
         if self.path == "/api/voice/status":
             return self.send_json({"gradium": bool(GRADIUM_KEY), "agent": bool(GEMINI_KEY), "bossVoice": bool(GEMINI_KEY or ELEVEN_KEY or (GRADIUM_KEY and VOICES.get("krueger_boss"))), "bossProvider": BOSS_VOICE_PROVIDER})
         if self.path == "/api/voice/test":
@@ -636,6 +686,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if not self._authorized():
+            return self.send_json({"error": "unauthorized"}, 401)
         if self.path == "/api/boss-tts":
             if not ELEVEN_KEY:
                 return self.send_json({"error": "no ElevenLabs key configured"}, 503)
@@ -760,6 +812,7 @@ if __name__ == "__main__":
         raise SystemExit("Missing F13_API_KEY or ESPRESSO_API_KEY")
     port = int(os.environ.get("PORT", 8642))
     print(f"Scene Table running at http://localhost:{port}")
+    print(f"Open this URL once to sign in (keep it private): http://localhost:{port}/?access_token={ACCESS_TOKEN}")
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     srv.daemon_threads = True          # every request on its own thread; slow upstream calls never block others
     srv.request_queue_size = 64
