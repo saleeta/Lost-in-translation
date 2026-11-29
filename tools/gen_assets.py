@@ -4,7 +4,7 @@ Usage: python tools/gen_assets.py          (skips files that already exist)
 import json, os, sys, time, urllib.request, urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, f13_urlopen, load_env, safe_base_url, safe_path, validate_svg
+from common import ROOT, f13_urlopen, load_env, safe_base_url, asset_exists, asset_mkparents, asset_write, validate_svg
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env.get("F13_BASE_URL")), env.get("F13_MODEL", "espresso")
 
@@ -28,14 +28,13 @@ def draw(prompt):
         return json.load(r)["choices"][0]["message"]["content"]
 
 for rel, prompt in ASSETS.items():
-    path = safe_path(rel)
-    if os.path.exists(path) and "--force" not in sys.argv:
+    if asset_exists(rel) and "--force" not in sys.argv:
         print("skip", rel); continue
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    asset_mkparents(rel)
     for attempt in range(5):
         try:
             t = time.time(); svg = validate_svg(draw(prompt))
-            with open(path, "w", encoding="utf-8") as f: f.write(svg)
+            asset_write(rel, svg)
             print(f"ok   {rel}  {time.time()-t:.1f}s  {len(svg)//1024}KB"); break
         except Exception as e:
             print(f"retry {rel}: {e}"); time.sleep(4 * (attempt + 1))
