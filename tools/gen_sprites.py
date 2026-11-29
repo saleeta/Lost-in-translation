@@ -27,6 +27,9 @@ import urllib.request
 
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import safe_base_url
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV = {}
 for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
@@ -35,7 +38,7 @@ for line in open(os.path.join(ROOT, ".env"), encoding="utf-8"):
         ENV[k] = v
 ENV.update({k: v for k, v in os.environ.items() if k.startswith("F13_")})
 KEY = ENV["F13_API_KEY"]
-BASE = ENV.get("F13_BASE_URL", "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1").rstrip("/")
+BASE = safe_base_url(ENV.get("F13_BASE_URL", "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1"))
 MODEL = ENV.get("F13_MODEL", "espresso")
 
 CHROME = os.environ.get("CHROME_PATH") or r"C:\Program Files\Google\Chrome\Application\chrome.exe"

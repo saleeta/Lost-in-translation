@@ -20,17 +20,17 @@ def load_env():
 
 ENV = load_env()
 KEY = ENV.get("F13_API_KEY") or ENV.get("ESPRESSO_API_KEY")
-def safe_upstream(url, allowed_hosts, allowed_suffixes=()):
+def safe_upstream(url, allowed_hosts):
     """Outbound calls may only go to HTTPS hosts on an allowlist (stops SSRF via a tampered .env)."""
     p = urllib.parse.urlparse((url or "").strip())
     host = (p.hostname or "").lower()
     if p.scheme != "https" or not host or p.username or p.password or \
-            (host not in allowed_hosts and not host.endswith(tuple(allowed_suffixes))):
+            host not in allowed_hosts:
         raise SystemExit(f"Refusing upstream URL {url!r}: must be https on an allowed host")
     return f"https://{host}{p.path.rstrip('/')}"
 
 BASE = safe_upstream(ENV.get("F13_BASE_URL", "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1"),
-                     {"ls-espresso-openai-yezmxbhcwq-ew.a.run.app"}, (".a.run.app",))
+                     {"ls-espresso-openai-yezmxbhcwq-ew.a.run.app"})
 MODEL = ENV.get("F13_MODEL", "espresso")
 MAX_UPSTREAM = int(ENV.get("F13_MAX_PARALLEL", 2))   # the API returns 429 above ~3 parallel requests
 
