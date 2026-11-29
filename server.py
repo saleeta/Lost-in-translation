@@ -83,7 +83,22 @@ def complete_svg(svg):
         return False
     ns = "{http://www.w3.org/2000/svg}"
     # reject event-handler attributes on any element, including the root (root.iter() yields the root itself)
+    if "javascript:" in lowered or "<?xml-stylesheet" in lowered:
+        return False
+    # active or content-loading elements are never part of a generated drawing (matched on the local name,
+    # so a namespace prefix such as <svg:script> cannot bypass the check)
+    blocked = {"script", "foreignobject", "iframe", "object", "embed", "audio", "video", "canvas",
+               "link", "meta", "base", "handler", "listener"}
     for node in root.iter():
+        if not isinstance(node.tag, str):
+            continue
+        if node.tag.rpartition("}")[2].lower() in blocked:
+            return False
+        # animation of a reference or event-handler attribute could reintroduce script after validation
+        if node.tag.rpartition("}")[2].lower() in ("animate", "set", "animatetransform", "animatemotion"):
+            target = str(node.attrib.get("attributeName", "")).strip().lower().rpartition(":")[2]
+            if target.startswith(("href", "on")):
+                return False
         if any(k.rpartition("}")[2].lower().startswith("on") for k in node.attrib):
             return False
         # href / xlink:href may only reference a same-document fragment (blocks javascript: and external URLs)
@@ -210,7 +225,7 @@ def _draw(prompt):
         _draw_slots.release()
     with cache_lock:
         cache[prompt] = svg
-    if "<svg" in svg and "<script" not in svg.lower():
+    if complete_svg(svg):
         try:
             os.makedirs(DRAW_CACHE_DIR, exist_ok=True)
             with open(dp, "w", encoding="utf-8") as f:
