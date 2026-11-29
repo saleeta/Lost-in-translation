@@ -105,16 +105,12 @@ class LocalHTTPTests(unittest.TestCase):
             self.assertEqual(idle.recv(1), b"")
         self.assertEqual(self.request("GET", "/game.html")[0], 200)
 
-    def test_authorized_voice_and_empty_live_token_request(self):
-        with patch.object(server, "GRADIUM_KEY", "fixture"), patch.object(server, "GEMINI_KEY", "fixture"), \
-                patch.object(server, "gradium_stt", return_value="Hallo") as stt, \
-                patch.object(server, "live_token", return_value={"token": "fixture"}) as live:
+    def test_authorized_voice_request(self):
+        with patch.object(server, "GRADIUM_KEY", "fixture"),                 patch.object(server, "gradium_stt", return_value="Hallo") as stt:
             audio = {"Content-Type": "audio/wav", **self.bearer}
             response = self.request("POST", "/api/stt", body=b"audio fixture", headers=audio)
             self.assertEqual(json.loads(response[2]), {"text": "Hallo"})
             stt.assert_called_once_with(b"audio fixture")
-            self.assertEqual(self.request("POST", "/api/live/token", headers=self.bearer)[0], 200)
-            live.assert_called_once()
 
     def test_all_provider_posts_require_authentication(self):
         for endpoint in server.POST_LIMITS:

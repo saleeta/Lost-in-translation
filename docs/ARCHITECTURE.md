@@ -30,7 +30,7 @@
         ├─ js/game.js       hearts / XP / feedback for the learner (English)
         ├─ director.js      speaks the line, swaps her expression (emotion → 6 drawings)
         ├─ stage.js         shows the item she talks about (prepared art or live espresso drawing)
-        └─ js/voice.js      normal voice (Gradium) · boss fight: ElevenLabs, anger from her mood
+        └─ js/voice.js      every voice is Gradium: her annoyance and the boss anger come from Gradium delivery settings
 ```
 
 ## Who decides what
@@ -52,11 +52,10 @@ written lines from the cast file, in the same output shape, so the game behaves 
 ## Configuration (`.env`)
 
 ```
-GEMINI_API_KEY=...          # turns on the character agent
+GEMINI_API_KEY=...          # the agents (language model only: judging, understanding, her replies, translation)
 GEMINI_MODEL=gemini-3.5-flash-lite
-ELEVENLABS_API_KEY=...      # boss voice
-ELEVENLABS_AGENT_ID=...     # voice is read from this agent
-GRADIUM_API_KEY=...         # normal voice + speech-to-text
+GRADIUM_API_KEY=...         # all voices (Frau Krüger, Jonas, the boss) + speech-to-text
+F13_API_KEY=...             # all images (prepared art and live drawings)
 ```
 
 ## Adding a character or a level

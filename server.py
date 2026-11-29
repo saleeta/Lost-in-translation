@@ -268,113 +268,18 @@ def gemini_agent(task, ctx):
     return single_flight(("agent", task, json.dumps(ctx, sort_keys=True, ensure_ascii=False)), lambda: _gemini_agent(task, ctx))
 
 
-# ---------- Boss voice (ElevenLabs): Frau Krüger's anger rises with every mistake in the fight ----------
+# ---------- small helpers for the voice settings ----------
 def env_any(*names, default=""):
     for n in names:
         for k in (n, n.lower(), n.upper()):
             if ENV.get(k, "").strip(): return ENV[k].strip()
     return default
 
-ELEVEN_KEY = env_any("ELEVENLABS_API_KEY")
-ELEVEN_AGENT = env_any("ELEVENLABS_AGENT_ID")
-ELEVEN_VOICE = env_any("ELEVENLABS_VOICE_ID")           # optional: overrides the agent's voice
-ELEVEN_MODEL = env_any("ELEVENLABS_MODEL", default="eleven_v3")
-ELEVEN_BASE = safe_upstream(env_any("ELEVENLABS_BASE_URL", default="https://api.elevenlabs.io"),
-                            {"api.elevenlabs.io", "api.us.elevenlabs.io", "api.eu.residency.elevenlabs.io"})
-
-# anger ladder: level 0 = first line of the fight, +1 for every mistake (capped at 4)
-# v3 uses discrete stability values and interprets inline delivery tags.
-ANGER = [
-    {"tags": "[angry]",          "stability": 0.5, "style": 0.45, "speed": 1.00},
-    {"tags": "[angry] [shouts]", "stability": 0.5, "style": 0.60, "speed": 1.02},
-    {"tags": "[furious] [shouts]", "stability": 0.0, "style": 0.75, "speed": 1.04},
-    {"tags": "[furious] [shouts]", "stability": 0.0, "style": 0.90, "speed": 1.06},
-    {"tags": "[furious] [shouts]", "stability": 0.0, "style": 1.00, "speed": 1.07},
-]
-eleven_cache, eleven_lock, eleven_voice_cache = {}, threading.Lock(), {}
-
-def eleven_req(method, path, body=None, accept="application/json"):
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(f"{ELEVEN_BASE}{path}", data, method=method,
-                                 headers={"xi-api-key": ELEVEN_KEY, "Content-Type": "application/json", "Accept": accept})
-    return urllib.request.urlopen(req, timeout=20)
-
-def eleven_voice_id():
-    if ELEVEN_VOICE: return ELEVEN_VOICE
-    if "id" in eleven_voice_cache: return eleven_voice_cache["id"]
-    if not ELEVEN_AGENT: raise RuntimeError("set ELEVENLABS_VOICE_ID or ELEVENLABS_AGENT_ID")
-    with eleven_req("GET", f"/v1/convai/agents/{urllib.parse.quote(ELEVEN_AGENT)}") as r:
-        cfg = json.load(r)
-    vid = (((cfg.get("conversation_config") or {}).get("tts") or {}).get("voice_id"))
-    if not vid: raise RuntimeError("the agent has no voice configured")
-    eleven_voice_cache["id"] = vid
-    return vid
-
 def intensify(text, level):
     t = text.strip()
     if level >= 2 and not t.endswith(("!", "?")):
         t = t.rstrip(".") + "!"
     return t
-
-def _eleven_boss(text, level):
-    level = max(0, min(int(level), len(ANGER) - 1))
-    a = ANGER[level]
-    voice = eleven_voice_id()
-    model = ELEVEN_MODEL
-    expressive = model.startswith(("eleven_v3", "eleven_v4"))
-    settings = {"stability": a["stability"], "similarity_boost": 0.75, "style": a["style"], "use_speaker_boost": True, "speed": a["speed"]}
-    spoken = intensify(text, level)
-    body = {"text": f'{a["tags"]} {spoken}' if expressive else spoken, "model_id": model,
-            "language_code": "de", "voice_settings": {"stability": a["stability"]} if expressive else settings}
-    path = f"/v1/text-to-speech/{urllib.parse.quote(voice)}?output_format=mp3_44100_128"
-    try:
-        with eleven_req("POST", path, body, accept="audio/mpeg") as r: return r.read()
-    except urllib.error.HTTPError as e:
-        if e.code not in (400, 422): raise
-        if model == "eleven_multilingual_v2": raise
-        v2 = dict(body, text=spoken, model_id="eleven_multilingual_v2", voice_settings=settings)
-        with eleven_req("POST", path, v2, accept="audio/mpeg") as r: return r.read()
-
-# ---------- Lesson voices on ElevenLabs Flash: ~0.2 s per line, a real conversation pace ----------
-# LESSON_VOICE_PROVIDER = elevenlabs (default when a key is set) | other (Gemini/Gradium as before)
-LESSON_VOICE_PROVIDER = env_any("LESSON_VOICE_PROVIDER", default="elevenlabs" if ELEVEN_KEY else "").lower()
-LESSON_MODEL = env_any("ELEVENLABS_LESSON_MODEL", default="eleven_flash_v2_5")
-LESSON_VOICES = {   # who → ElevenLabs voice id
-    "krueger": env_any("ELEVENLABS_KRUEGER_VOICE", default="JCI9VPoN9V5VXKYAHRff"),   # "old woma": an elderly woman
-    "jonas":   env_any("ELEVENLABS_JONAS_VOICE",   default="bIHbv24MWmeRgasZH58o"),   # "Will": relaxed young man
-}
-# her annoyance 0-3: steadier/calmer → sharper, more emphatic and quicker
-LESSON_ANNOY = [
-    {"stability": 0.55, "style": 0.25, "speed": 1.0},
-    {"stability": 0.42, "style": 0.45, "speed": 1.05},
-    {"stability": 0.32, "style": 0.65, "speed": 1.1},
-    {"stability": 0.25, "style": 0.85, "speed": 1.15},
-]
-lesson_cache, lesson_lock = {}, threading.Lock()
-def eleven_lesson(text, who, annoy=0):
-    """One lesson line from ElevenLabs Flash. Jonas: relaxed and friendly. Krüger: annoyance via voice settings."""
-    annoy = max(0, min(int(annoy or 0), 3)) if who == "krueger" else 0
-    key = (who, text, annoy)
-    with lesson_lock:
-        if key in lesson_cache: return lesson_cache[key]
-    a = LESSON_ANNOY[annoy] if who == "krueger" else {"stability": 0.4, "style": 0.35, "speed": 1.0}
-    lang = "de" if who == "krueger" else ("de" if re.search(r"[äöüß]|\b(ich|und|bitte|danke|nicht|der|die|das)\b", text, re.I) and not re.search(r"\b(the|you|and|is|my|I)\b", text) else "en")
-    body = {"text": intensify(text, annoy) if who == "krueger" else text, "model_id": LESSON_MODEL, "language_code": lang,
-            "voice_settings": {"stability": a["stability"], "similarity_boost": 0.8, "style": a["style"], "use_speaker_boost": True, "speed": a["speed"]}}
-    path = f"/v1/text-to-speech/{urllib.parse.quote(LESSON_VOICES[who])}?output_format=mp3_44100_128"
-    def fetch():
-        with eleven_req("POST", path, body, accept="audio/mpeg") as r: return r.read()
-    audio = single_flight(("lesson",) + key, fetch)
-    with lesson_lock: lesson_cache[key] = audio
-    return audio
-
-def eleven_boss(text, level):
-    key = (text, int(level))
-    with eleven_lock:
-        if key in eleven_cache: return eleven_cache[key]
-    audio = single_flight(("eleven",) + key, lambda: _eleven_boss(text, level))
-    with eleven_lock: eleven_cache[key] = audio
-    return audio
 
 
 # ---------- Character agent: one conversational turn for a character (persona + memory + mood) ----------
@@ -500,161 +405,14 @@ def gradium_boss(text, anger):
     return audio
 
 
-# ---------- Boss voice provider switch ----------
-# BOSS_VOICE_PROVIDER = gemini (default) | gradium | elevenlabs
-#   gemini     → Gemini TTS, elderly woman's voice, anger directed in plain language per level
-#   gradium    → Gradium "Angry Matriarch" voice, anger via pacing
-#   elevenlabs → ElevenLabs voice (agent's voice or ELEVENLABS_VOICE_ID), anger via voice settings + audio tags
-BOSS_VOICE_PROVIDER = env_any("BOSS_VOICE_PROVIDER", default="gemini").lower()
-GEMINI_TTS_MODEL = env_any("GEMINI_TTS_MODEL", default="gemini-3.8-flash-tts")
-GEMINI_TTS_VOICE = env_any("GEMINI_TTS_VOICE", default="Gacrux")      # a mature female prebuilt voice
-GEMINI_ANGER = [
-    "Angry female action-game boss, low and coiled, with punchy stressed syllables and clear German.",
-    "A sharp, explosive bark with a rising pitch and fiercely playful energy. Clear German.",
-    "Furious, full-chested battle shout with a bright, gritty edge and crisp German consonants.",
-    "A huge, rising battle yell from the chest, then fiercely punched-out German words. Go all out.",
-    "A full-throttle power-up yell, surging from low grit into a fearless, ringing belt. Keep the German words clear.",
-]
-
-def _pcm_to_wav(pcm, rate=24000):
-    import struct
-    return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
-
-def _gemini_tts(text, style, timeout=20, voice=None):
-    """Gemini TTS with a plain-language delivery prompt ("director's notes")."""
-    import base64
-    headers = {"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"}
-    if GEMINI_TTS_MODEL.startswith("gemini-3.8"):
-        body = {
-            "model": GEMINI_TTS_MODEL,
-            "input": [{"type": "user_input", "content": [{
-                "type": "text", "text": text,
-                "annotations": [{"type": "speech_metadata", "style": style}],
-            }]}],
-            "response_format": {"type": "audio"},
-            "generation_config": {"speech_config": [{"voice": voice or GEMINI_TTS_VOICE}]},
-        }
-        req = urllib.request.Request(f"{GEMINI_BASE}/interactions", json.dumps(body).encode(), headers)
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            data = json.load(r)
-        audio_parts = [part for step in data.get("steps", []) if step.get("type") == "model_output"
-                       for part in step.get("content", []) if part.get("type") == "audio"]
-        if not audio_parts: raise RuntimeError("Gemini returned no boss audio")
-        part = audio_parts[-1]
-    else:
-        prompt = f"### DIRECTOR'S NOTES\n{style}\n\n### TRANSCRIPT\n{text}"
-        body = {"contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"responseModalities": ["AUDIO"],
-                                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice or GEMINI_TTS_VOICE}}}}}
-        req = urllib.request.Request(f"{GEMINI_BASE}/models/{urllib.parse.quote(GEMINI_TTS_MODEL)}:generateContent",
-                                     json.dumps(body).encode(), headers)
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            part = json.load(r)["candidates"][0]["content"]["parts"][0]["inlineData"]
-    audio = base64.b64decode(part["data"])
-    mime = part.get("mime_type", part.get("mimeType", ""))
-    if audio.startswith(b"RIFF") or "wav" in mime: return audio
-    rate = 24000
-    if "rate=" in mime:
-        try: rate = int(mime.split("rate=")[1].split(";")[0])
-        except ValueError: pass
-    return _pcm_to_wav(audio, rate)                       # raw PCM (audio/L16) → playable WAV
-
-def _gemini_boss(text, anger):
-    return _gemini_tts(text, GEMINI_ANGER[max(0, min(int(anger), 4))])
-
-# ---------- Frau Krüger's lesson voice: prompted annoyance ----------
-# Every mistake since the last boss raises her annoyance (0 → 3; the 3rd mistake starts the boss fight).
-# Gemini TTS takes the delivery as plain language, so the same older woman's voice sounds more fed up each time.
-# KRUEGER_VOICE = gemini (default when a Gemini key exists) | gradium (her original voice, annoyance via pacing only)
-# gradium (default): ~1.6 s per line, real conversation pace, annoyance via faster/clipped delivery
-# gemini: prompted annoyed voice, but ~3.5 s per line (too slow for back-and-forth)
-KRUEGER_VOICE = env_any("KRUEGER_VOICE", default="gradium").lower()
-GEMINI_ANNOYED = [
-    "A busy, no-nonsense older German baker woman in her sixties. Dry, matter-of-fact and a little impatient, but polite. Clear, simple German at a natural pace.",
-    "The same older baker woman, now slightly annoyed: a small sigh before she speaks, a tired, dry, unimpressed tone. Clear German.",
-    "The same older baker woman, clearly irritated: clipped, sharp words, a sarcastic edge and an exasperated huff. Clear German.",
-    "The same older baker woman, completely fed up and about to lose her temper: tense and loud, through gritted teeth, on the edge of shouting. Clear German.",
-]
-annoy_cache, annoy_lock = {}, threading.Lock()
-def krueger_voice(text, annoy):
-    """Her lesson line at annoyance 0-3: Gemini with the prompt, falling back to Gradium with sharper pacing."""
-    annoy = max(0, min(int(annoy), 3))
-    if KRUEGER_VOICE == "gemini" and GEMINI_KEY:
-        key = (text, annoy)
-        with annoy_lock:
-            if key in annoy_cache: return annoy_cache[key], "gemini"
-        try:
-            audio = single_flight(("annoy",) + key, lambda: _gemini_tts(text, GEMINI_ANNOYED[annoy], timeout=8))
-            with annoy_lock: annoy_cache[key] = audio
-            return audio, "gemini"
-        except Exception as e:
-            print("[voice] Gemini lesson voice failed, using Gradium:", e)
-    return gradium_tts(text, "krueger", f"annoyed{annoy}" if annoy else ""), "gradium"
-
-# ---------- Jonas: a natural, human voice for his (mostly English) lines ----------
-# Gradium's German voice reading English sounded robotic; Gemini TTS speaks both languages naturally and takes direction.
-JONAS_VOICE = env_any("JONAS_VOICE", default="Puck")   # an upbeat young male prebuilt voice
-JONAS_STYLE = ("A cheerful, laid-back flatmate in his twenties in Berlin, always a bit hungry, joking with a friend. "
-               "Warm, relaxed, natural and casual, with real human rhythm and small smiles in the voice. "
-               "Speak in the language of the text: natural native English for English lines, clear German for German words.")
-jonas_cache, jonas_lock = {}, threading.Lock()
-def jonas_voice(text):
-    if GEMINI_KEY:
-        with jonas_lock:
-            if text in jonas_cache: return jonas_cache[text]
-        try:
-            audio = single_flight(("jonas", text), lambda: _gemini_tts(text, JONAS_STYLE, timeout=8, voice=JONAS_VOICE))
-            with jonas_lock: jonas_cache[text] = audio
-            return audio
-        except Exception as e:
-            print("[voice] Gemini Jonas voice failed, using Gradium:", e)
-    return gradium_tts(text, "jonas", "")
-
-gem_boss_cache, gem_boss_lock = {}, threading.Lock()
-def gemini_boss(text, anger):
-    key = (text, int(anger))
-    with gem_boss_lock:
-        if key in gem_boss_cache: return gem_boss_cache[key]
-    audio = single_flight(("gemboss",) + key, lambda: _gemini_boss(text, anger))
-    with gem_boss_lock: gem_boss_cache[key] = audio
-    return audio
-
+# ---------- Boss voice: Gradium's "Angry Matriarch", anger via sharper pacing ----------
 def has_boss_voice():
-    return bool(GEMINI_KEY or (ELEVEN_KEY and (ELEVEN_VOICE or ELEVEN_AGENT)) or
-                (GRADIUM_KEY and VOICES.get("krueger_boss")))
-
+    return bool(GRADIUM_KEY and VOICES.get("krueger_boss"))
 
 def boss_voice(text, anger):
-    """Speak a boss line with the configured provider; fall back to the others if it fails."""
-    order = {"gemini": ["gemini", "gradium", "elevenlabs"], "gradium": ["gradium", "gemini", "elevenlabs"],
-             "elevenlabs": ["elevenlabs", "gemini", "gradium"]}.get(BOSS_VOICE_PROVIDER, ["gemini", "gradium", "elevenlabs"])
-    last = None
-    for prov in order:
-        try:
-            if prov == "gemini" and GEMINI_KEY:                         return gemini_boss(text, anger), "audio/wav", "gemini"
-            if prov == "gradium" and GRADIUM_KEY and VOICES.get("krueger_boss"): return gradium_boss(text, anger), "audio/wav", "gradium"
-            if prov == "elevenlabs" and ELEVEN_KEY and (ELEVEN_VOICE or ELEVEN_AGENT):
-                return eleven_boss(text, anger), "audio/mpeg", "elevenlabs"
-        except Exception as e:
-            last = e
-    raise last or RuntimeError("no boss voice provider configured")
-
-
-# ---------- Gemini Live (real-time voice conversation) ----------
-# The browser never sees the API key: it gets a short-lived, single-use token for one live session.
-LIVE_MODEL = env_any("GEMINI_LIVE_MODEL", default="gemini-3.8-live")
-LIVE_VOICE = env_any("GEMINI_LIVE_VOICE", default="Gacrux")           # mature female voice
-
-def live_token():
-    from datetime import datetime, timedelta, timezone
-    now = datetime.now(timezone.utc)
-    fmt = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
-    body = json.dumps({"uses": 1, "expireTime": fmt(now + timedelta(minutes=30)),
-                       "newSessionExpireTime": fmt(now + timedelta(minutes=2))}).encode()
-    req = urllib.request.Request(f"{GEMINI_BASE}/auth_tokens", body, {"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        tok = json.load(r)
-    return {"token": tok["name"], "model": LIVE_MODEL, "voice": LIVE_VOICE}
+    """Speak a boss line with Gradium."""
+    if not has_boss_voice(): raise RuntimeError("no boss voice configured")
+    return gradium_boss(text, anger), "audio/wav", "gradium"
 
 
 # ---------- Understanding agent: what exactly did the learner say? (language, corrected wording, translation, objects) ----------
@@ -718,7 +476,7 @@ def understand(ctx):
     return single_flight(("understand", key), lambda: _understand(dict(ctx)))
 
 POST_LIMITS = {
-    "/api/boss-tts": 4000, "/api/live/token": 0, "/api/understand": 6_000_000,
+    "/api/boss-tts": 4000, "/api/understand": 6_000_000,
     "/api/character": 30000, "/api/agent": 20000, "/api/translate": 4000,
     "/api/tts": 4000, "/api/stt": 8_000_000, "/api/draw": 4000,
 }
@@ -769,7 +527,7 @@ class Handler(LocalHandler):
         if self.path == "/api/voice/status":
             connected = self.authorized()
             return self.send_json({"gradium": connected and bool(GRADIUM_KEY), "agent": connected and bool(GEMINI_KEY),
-                                   "bossVoice": connected and has_boss_voice(), "bossProvider": BOSS_VOICE_PROVIDER,
+                                   "bossVoice": connected and has_boss_voice(), "bossProvider": "gradium",
                                    "connected": connected})
         if self.path == "/api/voice/test":
             if not self.authorized():
@@ -821,7 +579,7 @@ class Handler(LocalHandler):
         except BodyError as error:
             return self.send_json({"error": str(error)}, error.status)
 
-        with self.server.provider_slot(draw=self.path == "/api/draw", live=self.path == "/api/live/token") as denied:
+        with self.server.provider_slot(draw=self.path == "/api/draw") as denied:
             return self.overloaded(denied) if denied else self._provider_post(data)
 
     def _provider_post(self, data):
@@ -845,15 +603,6 @@ class Handler(LocalHandler):
             self.end_headers()
             self.wfile.write(audio)
             return
-        if self.path == "/api/live/token":
-            if not GEMINI_KEY:
-                return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
-            try:
-                return self.send_json(live_token())
-            except urllib.error.HTTPError as e:
-                return self.send_json({"error": f"gemini {e.code}: {e.read()[:300].decode(errors='replace')}"}, 502)
-            except Exception as e:
-                return self.send_json({"error": str(e) or type(e).__name__}, 500)
         if self.path == "/api/understand":
             if not GEMINI_KEY:
                 return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
@@ -908,25 +657,10 @@ class Handler(LocalHandler):
             try:
                 text, who, mood = str(data.get("text", ""))[:400], str(data.get("who", "krueger")), str(data.get("mood", ""))
                 ctype = "audio/wav"
-                # Frau Krüger in the lesson: her voice gets more annoyed with every mistake (prompted delivery)
-                lesson_line = who == "krueger" and mood != "boss"   # Jonas keeps his natural Gemini voice (his lines are fixed and prepared in advance)
-                if LESSON_VOICE_PROVIDER == "elevenlabs" and lesson_line:
-                    try:
-                        audio = eleven_lesson(text, who, data.get("annoy") or 0)   # fast: ~0.2 s
-                        ctype = "audio/mpeg"
-                    except Exception as e:
-                        print("[voice] ElevenLabs lesson voice failed, using the fallback:", e)
-                        audio = None
-                else:
-                    audio = None
-                if audio is not None:
-                    pass
-                elif who == "krueger" and mood != "boss" and "annoy" in data:
-                    audio = krueger_voice(text, data.get("annoy") or 0)[0]
-                elif who == "jonas":
-                    audio = jonas_voice(text)         # natural human voice for Jonas
-                else:
-                    audio = gradium_tts(text, who, mood)
+                # Frau Krüger in the lesson: faster, more clipped delivery with every mistake
+                if who == "krueger" and mood != "boss" and data.get("annoy"):
+                    mood = f"annoyed{max(1, min(int(data.get('annoy') or 0), 3))}"
+                audio = gradium_tts(text, who, mood)
             except urllib.error.HTTPError as e:
                 return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
             except Exception as e:

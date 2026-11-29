@@ -7,7 +7,7 @@
    patience change, and an optional object to show.
 
    Mood is real state: off-track or rude turns drain patience, good turns restore it. Patience drives how strongly
-   she reacts (expression, motion, ElevenLabs anger in the fight). Rules only stand in when the model is unreachable.
+   she reacts (expression, motion, Gradium boss voice in the fight). Rules only stand in when the model is unreachable.
 
    Guardrails are guidance, not a cage: the reply must be German, short and use an allowed emotion; if it is too hard
    for the level, she is asked once to say it more simply. */
