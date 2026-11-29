@@ -14,7 +14,7 @@ ASSETS = os.path.realpath(os.path.join(ROOT, "assets"))
 ALLOWED_HOSTS = {
     "ls-espresso-openai-yezmxbhcwq-ew.a.run.app",   # F13 espresso
 }
-ALLOWED_SUFFIXES = (".a.run.app",)                 # other F13 Cloud Run endpoints
+# No suffix matching: ".a.run.app" is a shared namespace and does not prove ownership by the F13 operator.
 
 
 def load_env():
@@ -33,7 +33,7 @@ def safe_base_url(url):
     host = (p.hostname or "").lower()
     if p.scheme != "https" or not host or p.username or p.password:
         raise SystemExit(f"Refusing base URL {url!r}: must be https with no credentials")
-    if host not in ALLOWED_HOSTS and not host.endswith(ALLOWED_SUFFIXES):
+    if host not in ALLOWED_HOSTS:
         raise SystemExit(f"Refusing base URL host {host!r}: not on the allowlist in tools/common.py")
     return f"https://{host}{p.path.rstrip('/')}"
 
