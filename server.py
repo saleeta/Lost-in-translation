@@ -178,6 +178,18 @@ def _disk_path(prompt):
     import hashlib
     return os.path.join(DRAW_CACHE_DIR, hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:24] + ".svg")
 
+class DrawBusy(Exception):
+    """Too many drawing requests are already running or queued for the upstream model."""
+
+def _env_int(name, default):
+    try: return max(1, int(ENV.get(name, default)))
+    except (TypeError, ValueError): return default
+
+# Admission control for uncached drawings: at most MAX_UPSTREAM run, at most MAX_DRAW_QUEUE more may wait for a
+# slot. Anything beyond that is rejected immediately instead of blocking another handler thread on `upstream`.
+MAX_DRAW_QUEUE = _env_int("F13_MAX_DRAW_QUEUE", 8)
+_draw_slots = threading.BoundedSemaphore(MAX_UPSTREAM + MAX_DRAW_QUEUE)
+
 def _draw(prompt):
     with cache_lock:
         if prompt in cache:
@@ -190,6 +202,24 @@ def _draw(prompt):
             with cache_lock:
                 cache[prompt] = svg
             return svg
+    if not _draw_slots.acquire(blocking=False):
+        raise DrawBusy("too many drawing requests in progress")
+    try:
+        svg = _draw_upstream(prompt)
+    finally:
+        _draw_slots.release()
+    with cache_lock:
+        cache[prompt] = svg
+    if "<svg" in svg and "<script" not in svg.lower():
+        try:
+            os.makedirs(DRAW_CACHE_DIR, exist_ok=True)
+            with open(dp, "w", encoding="utf-8") as f:
+                f.write(svg)
+        except OSError:
+            pass
+    return svg
+
+def _draw_upstream(prompt):
     for attempt in range(4):
         try:
             with upstream:
@@ -204,15 +234,6 @@ def _draw(prompt):
                 time.sleep(1); continue                                # generation_failed / timeout: send again
             raise
         # a client-side timeout after 300 s is not retried (the guide: no automatic retries)
-    with cache_lock:
-        cache[prompt] = svg
-    if "<svg" in svg and "<script" not in svg.lower():
-        try:
-            os.makedirs(DRAW_CACHE_DIR, exist_ok=True)
-            with open(dp, "w", encoding="utf-8") as f:
-                f.write(svg)
-        except OSError:
-            pass
     return svg
 
 # ---------- Gradium voice (optional): TTS for characters, STT for the learner's spoken answers ----------
@@ -873,6 +894,8 @@ class Handler(SimpleHTTPRequestHandler):
                 out, code = {"svg": draw(prompt)}, 200
             except NotDrawable:
                 out, code = {"error": "nothing drawable in that request", "code": "unsupported_request"}, 422
+            except DrawBusy:
+                out, code = {"error": "server busy, retry shortly", "code": "busy"}, 503
         except urllib.error.HTTPError as e:
             out, code = {"error": f"upstream {e.code}: {e.read()[:300].decode(errors='replace')}"}, 502
         except Exception as e:
@@ -881,6 +904,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
+        if code == 503:
+            self.send_header("Retry-After", "5")
         self.end_headers()
         self.wfile.write(payload)
 
@@ -888,13 +913,44 @@ class Handler(SimpleHTTPRequestHandler):
         if "/api/draw" in str(args[0] if args else ""):
             super().log_message(fmt, *args)
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard cap on concurrently active handler threads.
+    Connections over the cap receive an immediate 503 and are closed without spawning a thread."""
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(self, *args, max_threads=64, **kwargs):
+        self._thread_slots = threading.BoundedSemaphore(max_threads)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._thread_slots.acquire(blocking=False):
+            try:
+                request.settimeout(1)
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nRetry-After: 5\r\n"
+                                b"Content-Length: 0\r\nConnection: close\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._thread_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._thread_slots.release()
+
 if __name__ == "__main__":
     if not KEY:
         raise SystemExit("Missing F13_API_KEY or ESPRESSO_API_KEY")
     port = int(os.environ.get("PORT", 8642))
     print(f"Scene Table running at http://localhost:{port}")
     print(f"Open this URL once to sign in (keep it private): http://localhost:{port}/?access_token={ACCESS_TOKEN}")
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    srv.daemon_threads = True          # every request on its own thread; slow upstream calls never block others
-    srv.request_queue_size = 64
+    # every request on its own thread (slow upstream calls never block others), but the thread count is capped
+    srv = BoundedThreadingHTTPServer(("127.0.0.1", port), Handler, max_threads=_env_int("F13_MAX_CONNECTIONS", 64))
     srv.serve_forever()
