@@ -3,11 +3,11 @@
    2. Language: every character line uses only German from this level
       (words in the lesson's dialogue/answers + a small A1/A2 core list). */
 const fs = require('fs'), path = require('path');
+const { loadLevelScripts } = require('./load_level');
 const ROOT = path.resolve(__dirname, '..');
-global.window = global;
-for (const f of ['content/de-a2-bakery.js', 'content/de-a2-bakery.cast.js', 'content/de-a2-bakery.assets.js'])
-  eval(fs.readFileSync(path.join(ROOT, f), 'utf8'));
-const L = window.LESSON_DE_A2_BAKERY, C = window.CAST_DE_A2_BAKERY, A = window.ASSETS_DE_A2_BAKERY;
+// Level files are browser scripts: loaded in an isolated vm context (see load_level.js), never via eval.
+const win = loadLevelScripts(ROOT, ['content/de-a2-bakery.js', 'content/de-a2-bakery.cast.js', 'content/de-a2-bakery.assets.js']);
+const L = win.LESSON_DE_A2_BAKERY, C = win.CAST_DE_A2_BAKERY, A = win.ASSETS_DE_A2_BAKERY;
 let problems = 0; const bad = m => { problems++; console.log('  ✗ ' + m); };
 
 console.log('Assets');
