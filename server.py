@@ -572,6 +572,10 @@ class Handler(SimpleHTTPRequestHandler):
         # always re-check pages, scripts and styles, so code updates show up without a hard refresh
         if self.command == "GET" and self.path.split("?")[0].endswith((".html", ".js", ".css", "/")):
             self.send_header("Cache-Control", "no-cache")
+        # defence in depth: a directly navigated SVG must never execute script in the app origin
+        if self.command in ("GET", "HEAD") and self.path.split("?")[0].lower().endswith(".svg"):
+            self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+            self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
     def send_json(self, obj, code=200):

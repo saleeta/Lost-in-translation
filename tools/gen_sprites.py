@@ -28,7 +28,7 @@ import urllib.request
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import safe_base_url
+from common import safe_base_url, validate_svg
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV = {}
@@ -96,7 +96,8 @@ def save_svg(path, svg):
     start, end = svg.find("<svg"), svg.rfind("</svg>")
     if start < 0 or end < start:
         raise ValueError("model did not return SVG")
-    open(path, "w", encoding="utf-8").write(svg[start:end + 6])
+    svg = validate_svg(svg[start:end + 6])
+    open(path, "w", encoding="utf-8").write(svg)
 
 
 def gen_portrait(rel, base, expr_desc, force):

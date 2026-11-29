@@ -6,7 +6,7 @@ Writes assets/cast/<character>/<expression>.svg and assets/de-a2-l1/*.svg; skips
 import json, os, sys, time, re, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, load_env, safe_base_url, safe_path
+from common import ROOT, load_env, safe_base_url, safe_path, validate_svg
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
 
@@ -61,6 +61,7 @@ def gen(rel, prompt, required_labels=()):
                 raise ValueError("incomplete SVG")
             if any(not re.search(pattern, "\n".join(labels), re.I) for pattern in required_labels):
                 raise ValueError(f"drawing is missing required components: {', '.join(labels)}")
+            validate_svg(svg)
             with open(path, "w", encoding="utf-8") as f: f.write(svg)
             print(f"ok   {rel:38s} {time.time()-t:5.1f}s  {labels[:10]}"); return
         except Exception as e:

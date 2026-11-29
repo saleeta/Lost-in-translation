@@ -4,7 +4,7 @@ Usage: python tools/gen_lab.py   (skips files that exist; writes assets/lab/*.sv
 import json, os, sys, time, re, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, load_env, safe_base_url, safe_path
+from common import ROOT, load_env, safe_base_url, safe_path, validate_svg
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
 OUT = safe_path("assets/lab")
@@ -39,6 +39,7 @@ def gen(name, messages):
     for attempt in range(5):
         try:
             t = time.time(); svg = call(messages)
+            validate_svg(svg)
             with open(path, "w", encoding="utf-8") as f: f.write(svg)
             labels = list(dict.fromkeys(re.findall(r"<!--(.*?)-->", svg)))
             print(f"ok   {name:14s} {time.time()-t:5.1f}s  {labels[:12]}"); return svg
