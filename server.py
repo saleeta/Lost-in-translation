@@ -63,6 +63,9 @@ def complete_svg(svg):
     for node in root.iter():
         if any(k.rpartition("}")[2].lower().startswith("on") for k in node.attrib):
             return False
+        # href / xlink:href may only reference a same-document fragment (blocks javascript: and external URLs)
+        if any(k.rpartition("}")[2].lower() == "href" and not str(v).startswith("#") for k, v in node.attrib.items()):
+            return False
     shapes = {ns + tag for tag in ("path", "rect", "circle", "ellipse", "line", "polygon", "polyline", "text", "use")}
     return root.tag == ns + "svg" and any(node.tag in shapes for node in root.iter())
 
