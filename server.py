@@ -127,6 +127,46 @@ def single_flight(key, fn, wait_timeout=60):
         f["event"].set()
         with _flights_lock: _flights.pop(key, None)
 
+class BoundedAudioCache:
+    """LRU cache for generated audio with an entry-count limit and a total byte budget.
+    Caller-controlled text produces an unbounded number of distinct keys, so an unbounded dict would let repeated
+    unique requests exhaust process memory. Least-recently-used entries are evicted; a single response larger than
+    the whole budget is served but never retained. Callers hold their own lock around every access."""
+    def __init__(self, max_entries, max_bytes):
+        from collections import OrderedDict
+        self.max_entries, self.max_bytes = max(1, max_entries), max(1, max_bytes)
+        self._d, self._bytes = OrderedDict(), 0
+
+    def __contains__(self, key):
+        return key in self._d
+
+    def __len__(self):
+        return len(self._d)
+
+    def __getitem__(self, key):
+        self._d.move_to_end(key)
+        return self._d[key]
+
+    def __setitem__(self, key, audio):
+        size = len(audio)
+        old = self._d.pop(key, None)
+        if old is not None:
+            self._bytes -= len(old)
+        if size > self.max_bytes:
+            return
+        self._d[key] = audio
+        self._bytes += size
+        while len(self._d) > self.max_entries or self._bytes > self.max_bytes:
+            _, evicted = self._d.popitem(last=False)
+            self._bytes -= len(evicted)
+
+def _audio_cache():
+    def _int(name, default):
+        try: return int(ENV.get(name, default))
+        except (TypeError, ValueError): return default
+    return BoundedAudioCache(_int("F13_TTS_CACHE_ENTRIES", 128), _int("F13_TTS_CACHE_BYTES", 64 * 1024 * 1024))
+
+
 # Live drawings are also saved to disk, so every new object is only ever drawn once (survives restarts).
 DRAW_CACHE_DIR = os.path.join(ROOT, "assets", "live-cache")
 def _disk_path(prompt):
@@ -184,7 +224,7 @@ VOICES = {
     # leave empty to keep Frau Krüger's own voice with angrier delivery
     "krueger_boss": ENV.get("GRADIUM_VOICE_KRUEGER_BOSS", "m3NAIqjw3hr30xTy").strip(),   # "Angry Matriarch": older German woman, angry, authoritative
 }
-tts_cache, tts_lock = {}, threading.Lock()
+tts_cache, tts_lock = _audio_cache(), threading.Lock()
 # Gradium has no emotion parameter; mood is built from delivery controls:
 # higher temperature = more dramatic, less flat delivery; negative padding_bonus = sharper, punchier pacing.
 MOODS = {
@@ -312,7 +352,7 @@ ANGER = [
     {"tags": "[furious] [shouting]",         "stability": 0.15, "style": 0.85, "speed": 1.10},
     {"tags": "[furious] [shouting] [roars]", "stability": 0.0, "style": 1.0,  "speed": 1.15},
 ]
-eleven_cache, eleven_lock, eleven_voice_cache = {}, threading.Lock(), {}
+eleven_cache, eleven_lock, eleven_voice_cache = _audio_cache(), threading.Lock(), {}
 
 def eleven_req(method, path, body=None, accept="application/json"):
     data = json.dumps(body).encode() if body is not None else None
@@ -439,7 +479,7 @@ def _gradium_boss(text, anger):
     req = urllib.request.Request(f"{GRADIUM_BASE}/post/speech/tts", body, {"x-api-key": GRADIUM_KEY, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
-boss_cache, boss_lock = {}, threading.Lock()
+boss_cache, boss_lock = _audio_cache(), threading.Lock()
 def gradium_boss(text, anger):
     key = (text, int(anger))
     with boss_lock:
@@ -492,7 +532,7 @@ def _gemini_boss(text, anger):
         except ValueError: pass
     return _pcm_to_wav(audio, rate)                       # raw PCM (audio/L16) → playable WAV
 
-gem_boss_cache, gem_boss_lock = {}, threading.Lock()
+gem_boss_cache, gem_boss_lock = _audio_cache(), threading.Lock()
 def gemini_boss(text, anger):
     key = (text, int(anger))
     with gem_boss_lock:
