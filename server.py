@@ -685,14 +685,50 @@ class Handler(SimpleHTTPRequestHandler):
             return
         return super().do_GET()
 
+    # a stalled client can hold a handler thread for at most this many seconds per socket operation
+    timeout = 30
+
+    # maximum accepted request body (bytes) per POST endpoint
+    POST_BODY_LIMITS = {
+        "/api/boss-tts": 4000,
+        "/api/understand": 6_000_000,
+        "/api/character": 30000,
+        "/api/agent": 20000,
+        "/api/tts": 20000,
+        "/api/stt": 8_000_000,
+        "/api/draw": 20000,
+    }
+
+    def _check_body_length(self, limit):
+        """Validate Content-Length before any body byte is read; returns the length or None after replying with an error."""
+        raw = self.headers.get("Content-Length")
+        if raw is None:
+            self._body_len = 0
+            return 0
+        raw = raw.strip()
+        if not (raw.isascii() and raw.isdigit()):        # rejects negative, signed, empty and non-numeric values
+            self.close_connection = True
+            self.send_json({"error": "invalid Content-Length"}, 400)
+            return None
+        n = int(raw)
+        if n > limit:
+            self.close_connection = True
+            self.send_json({"error": "request body too large"}, 413)
+            return None
+        self._body_len = n
+        return n
+
     def do_POST(self):
         if not self._authorized():
             return self.send_json({"error": "unauthorized"}, 401)
+        limit = self.POST_BODY_LIMITS.get(self.path)
+        if limit is not None and self._check_body_length(limit) is None:
+            return
         if self.path == "/api/boss-tts":
             if not ELEVEN_KEY:
                 return self.send_json({"error": "no ElevenLabs key configured"}, 503)
             try:
-                data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4000)))
+                data = json.loads(self.rfile.read(self._body_len))
                 text = str(data.get("text", "")).strip()[:400]
                 if not text: raise ValueError("empty text")
                 audio, ctype, provider = boss_voice(text, data.get("anger", 0))
@@ -720,7 +756,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GEMINI_KEY:
                 return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
             try:
-                ctx = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 6_000_000)))   # a short recording fits
+                ctx = json.loads(self.rfile.read(self._body_len))   # a short recording fits
                 if not str(ctx.get("heard", "")).strip() and not ctx.get("audio_b64"): raise ValueError("nothing heard")
                 return self.send_json(understand(ctx))
             except urllib.error.HTTPError as e:
@@ -731,7 +767,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GEMINI_KEY:
                 return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
             try:
-                ctx = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 30000)))
+                ctx = json.loads(self.rfile.read(self._body_len))
                 if not isinstance(ctx, dict) or not str(ctx.get("learnerSaid", "")).strip():
                     raise ValueError("bad request")
                 return self.send_json(gemini_converse(ctx))
@@ -743,7 +779,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GEMINI_KEY:
                 return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
             try:
-                data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 20000)))
+                data = json.loads(self.rfile.read(self._body_len))
                 task = str(data.get("task", ""))[:20]
                 ctx = data.get("context") or {}
                 if task not in ("request", "turn") or not isinstance(ctx, dict):
@@ -757,7 +793,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GRADIUM_KEY:
                 return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
             try:
-                data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                data = json.loads(self.rfile.read(self._body_len))
                 audio = gradium_tts(str(data.get("text", ""))[:400], str(data.get("who", "krueger")), str(data.get("mood", "")))
             except urllib.error.HTTPError as e:
                 return self.send_json({"error": f"gradium {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
@@ -773,7 +809,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not GRADIUM_KEY:
                 return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
             try:
-                n = int(self.headers.get("Content-Length", 0))
+                n = self._body_len
                 if n > 8_000_000:
                     raise ValueError("recording too long")
                 return self.send_json({"text": gradium_stt(self.rfile.read(n))})
@@ -784,7 +820,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path != "/api/draw":
             return self.send_error(404)
         try:
-            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            data = json.loads(self.rfile.read(self._body_len))
             prompt = str(data.get("prompt", "")).strip()[:600]
             if not prompt:
                 raise ValueError("empty prompt")
