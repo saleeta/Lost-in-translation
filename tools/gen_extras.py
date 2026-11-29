@@ -4,7 +4,7 @@ Skips existing files. The animals group prepares the A0 silhouette art.
 """
 import json, os, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import load_env, safe_base_url, safe_path
+from common import load_env, safe_base_url, safe_path, validate_svg
 
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
@@ -63,6 +63,7 @@ for slug, what in subjects.items():
             t = time.time(); svg = call(f"{what}, {style}")
             if not svg.lstrip().startswith('<svg') or not svg.rstrip().endswith('</svg>'):
                 raise ValueError('incomplete SVG')
+            validate_svg(svg)
             with open(path, "w", encoding="utf-8") as f: f.write(svg)
             print(f"ok   {slug:14s} {time.time()-t:5.1f}s", flush=True); break
         except Exception as e:

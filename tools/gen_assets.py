@@ -4,7 +4,7 @@ Usage: python tools/gen_assets.py          (skips files that already exist)
 import json, os, sys, time, urllib.request, urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, load_env, safe_base_url, safe_path
+from common import ROOT, load_env, safe_base_url, safe_path, validate_svg
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env.get("F13_BASE_URL")), env.get("F13_MODEL", "espresso")
 
@@ -34,7 +34,7 @@ for rel, prompt in ASSETS.items():
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for attempt in range(5):
         try:
-            t = time.time(); svg = draw(prompt)
+            t = time.time(); svg = validate_svg(draw(prompt))
             with open(path, "w", encoding="utf-8") as f: f.write(svg)
             print(f"ok   {rel}  {time.time()-t:.1f}s  {len(svg)//1024}KB"); break
         except Exception as e:
