@@ -28,7 +28,8 @@ import urllib.request
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import f13_urlopen, safe_base_url, validate_svg
+from common import (f13_urlopen, safe_base_url, validate_svg,
+                    asset_exists, asset_mkparents, asset_read, asset_write)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV = {}
@@ -92,27 +93,27 @@ def probe_aspect(path):
     return (bbox[3] - bbox[1]) / max(1, bbox[2] - bbox[0])
 
 
-def save_svg(path, svg):
+def save_svg(rel, svg):
     start, end = svg.find("<svg"), svg.rfind("</svg>")
     if start < 0 or end < start:
         raise ValueError("model did not return SVG")
     svg = validate_svg(svg[start:end + 6])
-    open(path, "w", encoding="utf-8").write(svg)
+    asset_write(rel, svg)
 
 
 def gen_portrait(rel, base, expr_desc, force):
     path = os.path.join(ROOT, rel)
-    if os.path.exists(path) and not force:
+    if asset_exists(rel) and not force:
         print("skip", rel)
         return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    asset_mkparents(rel)
     prompt = (f"{base}. {expr_desc}. {PORTRAIT} The SAME character and SAME colors; ONLY the facial "
               f"expression changes, the head, headscarf/hair and clothes stay identical. {STYLE}")
     stronger = prompt
     for attempt in range(6):
         try:
             svg = call(stronger)
-            save_svg(path, svg)
+            save_svg(rel, svg)
             aspect = probe_aspect(path)
             # a portrait is wider than tall (or squarish); full-body drawings are tall
             if aspect is not None and aspect > 1.4:
@@ -132,10 +133,10 @@ def gen_base(rel, base, force):
     """Full-body standing base from the SAME prompt family as the portraits,
     so composed faces match the body style."""
     path = os.path.join(ROOT, rel)
-    if os.path.exists(path) and not force:
+    if asset_exists(rel) and not force:
         print("skip", rel)
         return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    asset_mkparents(rel)
     prompt = (f"{base}. Standing upright, facing the viewer, arms relaxed at the sides. Composition: a WIDE SHOT "
               f"of the FULL BODY from head to feet, the head near the top and both feet near the bottom of the "
               f"frame, legs fully visible, nothing cropped. {STYLE}")
@@ -143,7 +144,7 @@ def gen_base(rel, base, force):
     for attempt in range(8):
         try:
             svg = call(stronger)
-            save_svg(path, svg)
+            save_svg(rel, svg)
             aspect = probe_aspect(path)
             if aspect is None or aspect < 1.4:
                 print(f"short {rel} (aspect {aspect}) - retrying")
@@ -175,13 +176,15 @@ if __name__ == "__main__":
         for ex, desc in EXPRESSIONS.items():
             gen_portrait(f"{outdir}/{ex}.svg", base, desc, force)
     # boss morph: reuse the verified full-body monster (same baker identity); regenerate only if missing
-    monster_src = os.path.join(ROOT, "assets", "game", "baker-monster.svg")
-    monster_out = os.path.join(ROOT, "assets", "cast", "baker", "monster.svg")
+    monster_src_rel = "assets/game/baker-monster.svg"
+    monster_out_rel = "assets/cast/baker/monster.svg"
+    monster_out = os.path.join(ROOT, monster_out_rel)
     if group in ("all", "baker"):
-        if os.path.exists(monster_out) and not force:
+        if asset_exists(monster_out_rel) and not force:
             print("skip", "assets/cast/baker/monster.svg")
-        elif os.path.exists(monster_src):
-            shutil.copyfile(monster_src, monster_out)
+        elif asset_exists(monster_src_rel):
+            asset_mkparents(monster_out_rel)
+            asset_write(monster_out_rel, asset_read(monster_src_rel))
             print("ok   assets/cast/baker/monster.svg       (copied full-body monster, aspect %.2f)" % probe_aspect(monster_out))
         else:
             print("WARN: no monster source at assets/game/baker-monster.svg")
