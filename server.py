@@ -152,10 +152,11 @@ class BoundedAudioCache:
     Caller-controlled text produces an unbounded number of distinct keys, so an unbounded dict would let repeated
     unique requests exhaust process memory. Least-recently-used entries are evicted; a single response larger than
     the whole budget is served but never retained. Callers hold their own lock around every access."""
-    def __init__(self, max_entries, max_bytes):
+    def __init__(self, max_entries, max_bytes, sizer=len):
         from collections import OrderedDict
         self.max_entries, self.max_bytes = max(1, max_entries), max(1, max_bytes)
-        self._d, self._bytes = OrderedDict(), 0
+        self._sizer = sizer
+        self._d, self._sizes, self._bytes = OrderedDict(), {}, 0
 
     def __contains__(self, key):
         return key in self._d
@@ -168,17 +169,18 @@ class BoundedAudioCache:
         return self._d[key]
 
     def __setitem__(self, key, audio):
-        size = len(audio)
-        old = self._d.pop(key, None)
-        if old is not None:
-            self._bytes -= len(old)
+        size = self._sizer(audio)
+        if key in self._d:
+            del self._d[key]
+            self._bytes -= self._sizes.pop(key)
         if size > self.max_bytes:
             return
         self._d[key] = audio
+        self._sizes[key] = size
         self._bytes += size
         while len(self._d) > self.max_entries or self._bytes > self.max_bytes:
-            _, evicted = self._d.popitem(last=False)
-            self._bytes -= len(evicted)
+            evicted_key, _ = self._d.popitem(last=False)
+            self._bytes -= self._sizes.pop(evicted_key)
 
 def _audio_cache():
     def _int(name, default):
@@ -340,7 +342,15 @@ AGENT_SCHEMA = {
     },
     "required": ["valid", "verdict", "reason", "item", "itemEnglish", "sizeCm", "reply", "expr"],
 }
-agent_cache, agent_lock = {}, threading.Lock()
+# Bounded LRU: the context is caller-controlled, so an unbounded dict would grow with every distinct request.
+# Keys are fixed-size digests (not the full serialized context) and the byte budget counts key plus value.
+def _agent_cache():
+    def _int(name, default):
+        try: return max(1, int(ENV.get(name, default)))
+        except (TypeError, ValueError): return default
+    return BoundedAudioCache(_int("F13_AGENT_CACHE_ENTRIES", 512), _int("F13_AGENT_CACHE_BYTES", 4 * 1024 * 1024),
+                             sizer=lambda v: len(json.dumps(v, ensure_ascii=False)) + 64)
+agent_cache, agent_lock = _agent_cache(), threading.Lock()
 
 def _gemini_agent(task, ctx):
     system = (
@@ -353,7 +363,8 @@ def _gemini_agent(task, ctx):
         "The reply must stay in character. " + "LANGUAGE RULE (most important): talk like you are talking to a 5-year-old child. Very simple German only: at most 6 words per sentence, at most 2 sentences. Only the most common everyday words (ja, nein, gut, Brot, haben, wollen, das, hier…). Present tense only. No subordinate clauses, no idioms, no slang, no rare words, no long compound words. Say things directly and slowly, e.g. 'Nein. Kein Bär. Hier ist Brot.'"
     )
     user = json.dumps({"task": task, **ctx}, ensure_ascii=False)
-    key = (task, user)
+    import hashlib
+    key = hashlib.sha256(user.encode("utf-8")).digest()   # user already embeds the task
     with agent_lock:
         if key in agent_cache:
             return agent_cache[key]
