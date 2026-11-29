@@ -13,7 +13,7 @@
   const FILES = {
     krueger: { src: 'assets/rive/krueger.riv', artboard: 'krueger', sm: 'krueger_sm' },
     jonas:   { src: 'assets/rive/jonas.riv',   artboard: 'jonas',   sm: 'jonas_sm' },
-    boss:    { src: 'assets/rive/boss.riv',    artboard: 'boss',    sm: 'boss_sm' },
+    boss:    { src: 'assets/rive/boss.riv?v=fury',    artboard: 'boss',    sm: 'boss_sm' },
   };
   const R = window.rive;
   if (!R) { console.error('[rive] runtime missing: vendor/rive/rive.js must load before js/rive.js'); window.RiveActors = { active: false, has: () => false }; return; }

@@ -15,24 +15,24 @@
 
   /* ---------- arcade effects ---------- */
   function fx(){ let f = $('#stage .fx'); if(!f){ f = el('div','fx'); $('#stage').append(f); } return f; }
-  let flyTimer = null;
   function startRush(){
-    const spawn = ()=>{
-      for(let i=0;i<5;i++){
-        const img = el('img','fly'); img.src = 'assets/de-a2-l1/broetchen.svg'; img.alt = '';
-        const endX = 15 + Math.random()*70, endY = 38 + Math.random()*10;
-        img.style.left = endX+'%'; img.style.top = endY+'%';
-        img.style.setProperty('--sx', (Math.random()<.5?-1:1)*(300+Math.random()*300)+'px');
-        img.style.setProperty('--sy', -(200+Math.random()*250)+'px');
-        img.style.setProperty('--d', (1.6+Math.random()*1.2)+'s');
-        img.style.setProperty('--r', (Math.random()<.5?-1:1)*(360+Math.random()*360)+'deg');
-        img.style.animationDelay = (i*.25)+'s';
-        fx().append(img); setTimeout(()=>img.remove(), 4200);
-      }
-    };
-    spawn(); flyTimer = setInterval(spawn, 3200);
+    stopRush();
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for(const left of [true, false]){
+      const img = el('img','fly');
+      img.src = 'assets/de-a2-l1/broetchen.svg';
+      img.alt = '';
+      img.style.left = left ? '9%' : '83%';
+      img.style.top = left ? '38%' : '48%';
+      img.style.setProperty('--sx', left ? '-140%' : '140%');
+      img.style.setProperty('--sy', '-170%');
+      img.style.setProperty('--r', left ? '160deg' : '-160deg');
+      img.style.animationDelay = left ? '0s' : '.45s';
+      img.addEventListener('animationend', ()=>img.remove(), {once:true});
+      fx().append(img);
+    }
   }
-  function stopRush(){ clearInterval(flyTimer); flyTimer = null; }
+  function stopRush(){ document.querySelectorAll('#stage .fx .fly').forEach(img=>img.remove()); }
   function puff(){
     for(let i=0;i<18;i++){
       const p = el('div','puff'); const s = 30+Math.random()*60;
@@ -42,7 +42,7 @@
     }
   }
   function showReceipt(){
-    const r = el('div','receipt', html`<h4>BÄCKEREI KRÜGER</h4>
+    const r = el('details','receipt', html`<summary>Kassenbon · Bäckerei Krüger</summary>
       <div class="r"><span>3× Brötchen</span><span>1,80</span></div>
       <div class="r"><span>1× Kaffee</span><span>2,40</span></div>
       <div class="r"><span>2× Sesambrötchen</span><span>1,60</span></div>
@@ -73,15 +73,6 @@
     return {cancel(){ clearWarnings(); a.cancel(); }};
   }
   function timerStop(a){ a?.cancel(); $('#timer').style.width = '0'; }
-  async function titleCard(title, sub){
-    const t = $('#titlecard'); setHTML(t, html`<div><div class="k">⚔ BOSS ⚔</div><h1>${title}</h1><p>${sub}</p></div>`);
-    t.classList.add('show'); cue('bossEnter'); await wait(2600); t.classList.remove('show');
-  }
-  async function banner(title, blurb){
-    const b = el('div','phasebanner', html`<b>${title}</b><span>${blurb}</span>`); $('#stage').append(b);
-    cue('bossRound'); await wait(2000); b.remove();
-  }
-
   /* ---------- fight music (assets/audio/boss-theme.mp3) ----------
      Talking is the point of the game, so the music stays in the background:
      a low base level, lower while a character speaks, almost silent while the learner records. */
@@ -176,9 +167,11 @@
   async function run(o){
     const {lesson, contract, runStep} = o, B = lesson.boss, game = o.run;
     const sub = o.reason==='hp' ? 'Out of health! Win this to get back in the game.' : 'Three mistakes. Frau Krüger has had enough.';
-    window.dispatchEvent(new CustomEvent('sprachwelt-boss',{detail:true}));
-    music.start();
-    await titleCard(B.title, sub);
+    window.dispatchEvent(new CustomEvent('sprachwelt-boss',{detail:true}));   // the shop music is silent from here
+    window.Dialogue?.log('narrator', B.title, 'Boss fight', {lang:'de'});
+    window.Dialogue?.narrate(sub);
+    cue('bossEnter');
+    await wait(2600);
     document.body.classList.add('boss-mode');
     o.setCurQuest?.(null); setHTML($('#curquest'), html`<small>Boss</small>${B.title}`);
     let shields = 3, hits = 0; bar(shields, hits); blood(0);
@@ -190,6 +183,7 @@
     if(o.scene?.arena) await o.scene.arena(true);
     const st = $('#stage');
     st.classList.add('morphing');
+    music.start();   // pure silence until now: the fight theme kicks in as she transforms
     try { if(o.scene?.morph) await o.scene.morph('krueger', true); }
     finally { st.classList.remove('morphing'); }
     if(!window.RiveActors?.active) window.BossFX?.powerUp();
@@ -203,7 +197,10 @@
 
     for(const key of phases){
       const ph = B.phases[key];
-      await banner(ph.title, ph.blurb);
+      window.Dialogue?.log('narrator', ph.title, 'Round', {lang:ph.lang, english:ph.lang==='de' ? '' : ph.title});
+      window.Dialogue?.narrate(ph.blurb);
+      cue('bossRound');
+      await wait(2000);
       let receipt = null;
       if(key==='rush') startRush();
       if(key==='ausverkauft') puff();
@@ -262,7 +259,8 @@
       if(shields) cue('shield');
       Scoring.bossPhaseWon(game); o.hud(false, 15);
       contract.react('krueger', 'surprised');
-      await wait(900); receipt?.remove();
+      if(receipt?.open) await wait(900);
+      receipt?.remove();
     }
     fx().replaceChildren(); stopRush();
     if(!window.RiveActors?.active) window.BossFX?.reset();

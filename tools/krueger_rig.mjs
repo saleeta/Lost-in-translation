@@ -4,7 +4,7 @@
 //   She is a woman in her sixties: lashes and red lipstick, pearl earrings, crow's feet,
 //   smile lines and soft under-eye lines.
 import { readFileSync } from 'node:fs';
-import { k, hold, track, wobble, pts, morphTracks } from './rive_lib.mjs';
+import { k, hold, track, wobble, pts, morphTracks, smooth } from './rive_lib.mjs';
 
 export const EMOTIONS = ['neutral', 'happy', 'confused', 'surprised', 'sorry', 'thinking', 'annoyed', 'grumpy', 'angry'];
 export const SKIN = '#f7c199';
@@ -17,13 +17,45 @@ export const HAIR_SHAPES = ['k_stdp12', 'k_stdp25', 'k_stdp26'];
 export const FEET = { x: 514, y: 650 };
 const BODY = { x: 42 - FEET.x, y: 27 - FEET.y, s: 0.92 };
 export const FACE_Y = 95 - FEET.y;   // face origin (between the eyes) relative to the feet
+// Rive-drawn two-bone arms (boss): shoulder pivot from the drawing, then upper arm and forearm of fixed length.
+// ARMS[S]: shoulder (rig coords), elbow (inside the upper arm), hand = fist centre (inside the forearm)
+const SHOULDER_SRC = { L: { x: 405, y: 207 }, R: { x: 624, y: 207 } };
+const UPPER_LEN = 92, FORE_LEN = 118;
+export const ARMS = Object.fromEntries(Object.entries(SHOULDER_SRC).map(([S, p]) => [S, {
+  shoulder: { x: BODY.x + p.x * BODY.s, y: BODY.y + p.y * BODY.s }, elbow: { x: 0, y: UPPER_LEN }, hand: { x: 0, y: FORE_LEN } }]));
+const SLEEVE = '#f4eeeb', SLEEVE_SH = '#dcd0c8', SKIN_A = '#f5c095', SKIN_LINE = '#c98a62', SKIN_HI = '#f9cfa8';
+const pt = (list) => list.map(([x, y]) => ({ x, y }));
 
 // ctx = { scene, add(shape), group(g), z: { value } }
-export function addKrueger(ctx, { id = 'rig', parent, x, y, scale = 1, browColor = '#5a3a22' }) {
+export function addKrueger(ctx, { id = 'rig', parent, x, y, scale = 1, browColor = '#5a3a22', splitArms = false }) {
   const { scene, add, group } = ctx;
   group({ id, x, y, ...(parent ? { parent } : {}), ...(scale !== 1 ? { scaleX: scale, scaleY: scale } : {}) });
-  scene.imports.push({ spec: 'assets/rive/frag/krueger_standing.json', id: 'body', parent: id, x: BODY.x, y: BODY.y, scale: BODY.s, z: ctx.z.value });
+  scene.imports.push({ spec: splitArms ? 'assets/rive/frag/krueger_noarms.json' : 'assets/rive/frag/krueger_standing.json',
+    id: 'body', parent: id, x: BODY.x, y: BODY.y, scale: BODY.s, z: ctx.z.value });
   ctx.z.value += 1;
+  if (splitArms) {
+    // two-bone arms drawn in Rive, in front of her body: arm{S}G turns at the shoulder, fore{S}G bends at the elbow
+    for (const S of ['L', 'R']) {
+      const a = ARMS[S], m = S === 'L' ? -1 : 1;   // m: the outer side
+      group({ id: `arm${S}G`, parent: id, x: a.shoulder.x, y: a.shoulder.y });
+      group({ id: `fore${S}G`, parent: `arm${S}G`, x: a.elbow.x, y: a.elbow.y });
+      // forearm (under the sleeve cuff): a tapered skin limb with a soft highlight
+      add({ id: `forearm${S}`, parent: `fore${S}G`, type: 'polygon', x: 0, y: 0,
+        points: smooth([[-15, -6], [15, -6], [14, 50], [12, FORE_LEN - 14], [-12, FORE_LEN - 14], [-14, 50]], true, 0.18),
+        fill: { color: SKIN_A }, stroke: { color: SKIN_LINE, thickness: 1.6 } });
+      add({ id: `forearmHi${S}`, parent: `fore${S}G`, type: 'rect', x: -m * 6, y: 50, width: 4, height: 60, cornerRadius: 2, fill: { color: SKIN_HI }, opacity: 0.8 });
+      // puff sleeve with gathers and a cuff band (her white blouse)
+      add({ id: `sleeve${S}`, parent: `arm${S}G`, type: 'polygon', x: 0, y: 0,
+        points: smooth([[-24, -14], [24, -14], [33, 30], [26, UPPER_LEN - 6], [-26, UPPER_LEN - 6], [-33, 30]], true, 0.2),
+        fill: { color: SLEEVE }, stroke: { color: SLEEVE_SH, thickness: 2 } });
+      for (const [i, gx] of [-12, 0, 12].entries())
+        add({ id: `sleeveFold${S}${i}`, parent: `arm${S}G`, type: 'polygon', x: gx, y: 0, closed: false,
+          points: pt([[0, 6], [gx * 0.25, 40], [gx * 0.4, UPPER_LEN - 14]]), stroke: { color: SLEEVE_SH, thickness: 1.4 } });
+      add({ id: `cuff${S}`, parent: `arm${S}G`, type: 'rect', x: 0, y: UPPER_LEN - 4, width: 46, height: 12, cornerRadius: 6,
+        fill: { color: '#ece4df' }, stroke: { color: SLEEVE_SH, thickness: 1.8 } });
+    }
+  }
+
 
   // anger flush: a red copy of her face silhouette, under the features
   const faceShape = JSON.parse(readFileSync('assets/rive/frag/krueger_standing.json', 'utf8')).shapes.find((s) => s.id === 'k_stdp4');
@@ -123,9 +155,9 @@ export const POSES = {
                mouth: [[-9, 3.6], [-5, 0], [0, -1.4], [5, 0], [9, 3.6], [5, 1.8], [0, 0.8], [-5, 1.8]] },
   angry:     { browL: [[-7, -2.5], [0, 1.5], [7, 5.5]], lid: [-3.5, -3.5], slant: 20, iris: [0, 0.6], irisS: 0.8, teeth: 'angry', flush: 0.32,
                mouth: [[-10, -1], [-6, -3], [0, -3.6], [6, -3], [10, -1], [7, 4], [0, 4.6], [-7, 4]] },
-  // boss form: fierce, determined, still a lady — a confident snarl-smile, no red face
-  saiyan:    { browL: [[-7, -2], [0, 1], [7, 4.5]], lid: [-4.4, -4.4], slant: 14, iris: [0, 0.4], irisS: 0.7, teeth: 'happy',
-               mouth: [[-10, -2.6], [-5, -1.4], [0, -1.1], [5, -1.4], [10, -3.2], [6, 3.2], [0, 4], [-6, 3.2]] },
+  // boss form: furious. Steep frown, narrowed glaring eyes, bared gritted teeth, mouth corners pulled down
+  saiyan:    { browL: [[-7, -3.8], [0, 1.8], [7, 7]], lid: [-2.9, -2.9], slant: 26, iris: [0, 0.8], irisS: 0.62, teeth: 'angry', flush: 0.18,
+               mouth: [[-10, 2], [-6, -2.4], [0, -3], [6, -2.4], [10, 2], [7, 5.2], [0, 5.8], [-7, 5.2]] },
 };
 const mirror = (b) => b.map(([x, y]) => [-x, y]);
 
@@ -170,3 +202,24 @@ export const talkLayers = () => [
       { from: 'talk', to: 'quiet', durationMs: 90, condition: { input: 'talking', value: false } }] },
   { name: 'Blink', states: [{ name: 'blinking', animation: 'blink' }], transitions: [{ from: 'entry', to: 'blinking' }] },
 ];
+
+// clenched fists over the weapon grips (call after anything held in the hand groups)
+export function addFists(ctx, handGroup = (S) => `hand${S}`) {
+  const { add, group } = ctx;
+  for (const S of ['L', 'R']) {
+    const m = S === 'L' ? 1 : -1;   // m: toward her body (where the thumb is)
+    const g = `fist${S}`;
+    group({ id: g, parent: `fore${S}G`, x: ARMS[S].hand.x, y: ARMS[S].hand.y });
+    add({ id: `fistBack${S}`, parent: g, type: 'rect', x: 0, y: 0, width: 40, height: 36, cornerRadius: 13,
+      fill: { color: '#f7c39a' }, stroke: { color: SKIN_LINE, thickness: 1.9 } });
+    // four curled fingers: knuckle bumps and the creases between them
+    for (let i = 0; i < 4; i++) {
+      const fx = -13.5 + i * 9;
+      add({ id: `knuckle${S}${i}`, parent: g, type: 'ellipse', x: fx, y: -12, width: 10, height: 9, fill: { color: SKIN_HI }, stroke: { color: SKIN_LINE, thickness: 1.2 } });
+      if (i) add({ id: `crease${S}${i}`, parent: g, type: 'polygon', x: fx - 4.5, y: 0, closed: false, points: pt([[0, -8], [0.5, 4]]), stroke: { color: SKIN_LINE, thickness: 1.2 } });
+    }
+    // the thumb folded across the front
+    add({ id: `thumb${S}`, parent: g, type: 'rect', x: m * 3, y: 9, width: 24, height: 10, cornerRadius: 5, rotation: m * -8,
+      fill: { color: '#f0b78e' }, stroke: { color: SKIN_LINE, thickness: 1.5 } });
+  }
+}

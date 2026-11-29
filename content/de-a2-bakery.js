@@ -18,7 +18,7 @@ window.LESSON_DE_A2_BAKERY = (function(){
                 slot:{x:57,floor:89,w:19,h:48}, onStage:true, anchor:true, aliases:['Frau Krüger','Krüger'],
                 bossForm:{svg:'assets/cast/baker/monster.svg', slot:{x:44,floor:89,w:32,h:62}}},
       jonas:   {name:'Jonas', set:'assets/cast/jonas/', memory:true, fixed:true,
-                slot:{x:2,y:24,w:25}, onStage:false, aliases:['Jonas']},
+                slot:{x:10,y:84,w:36}, onStage:false, aliases:['Jonas']},
     },
     props: {
       broetchen:   {label:'Brötchen', words:['brötchen'], svg:P+'broetchen.svg', cm:12},
@@ -194,7 +194,7 @@ window.LESSON_DE_A2_BAKERY = (function(){
           accept:['(haette gern|moechte) drei broetchen und einen kaffee'],
           mistakes:[{re:'\\bein kaffee', fb:'der Kaffee → einen Kaffee in the Akkusativ.', point:'akk-kein'},
                     {re:'broetchens', fb:'das Brötchen → drei Brötchen: no -s in the plural.'}] }]},
-      ausverkauft:{ title:'Ausverkauft!', blurb:'Listen closely: she speaks, you answer. Every wrong word costs courage.', seconds:30,
+      ausverkauft:{ title:'Ausverkauft!', lang:'de', blurb:'Listen closely: she speaks, you answer. Every wrong word costs courage.', seconds:30,
         duel:{ prompts:[
           {type:'food', word:'Mohnbrötchen', food:true},
           {type:'truefalse', sentence:'Das heißt: ein Roggenbrot.', correct:true},

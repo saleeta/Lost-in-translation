@@ -112,7 +112,7 @@
 
   // React to a game event (wrong click, punch, silence, a mistake seen from the side…) in character.
   // Returns {text, expr, anger, source}; falls back to `fallback` text if the model doesn't answer in time.
-  CharacterAgent.prototype.react = async function(event, {learnerSaid='', task=null, mode='lesson', role='', fallback='', fallbackExpr='confused', budget=4500}={}){
+  CharacterAgent.prototype.react = async function(event, {learnerSaid='', task=null, mode='lesson', role='', fallback='', fallbackExpr='confused', budget=1500}={}){
     const said = learnerSaid || `(${event})`;
     const extra = {event, ...(role ? {yourRole: role} : {})};
     const out = await Promise.race([

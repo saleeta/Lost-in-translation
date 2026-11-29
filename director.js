@@ -332,10 +332,15 @@
       const text = line.text;
       const ms = Math.max(1200, text.length*55);
       const ch = state.cast[line.speaker];
-      logChat(line.speaker, line.hideText ? 'Listen to this line' : (line.caption || text), ch?.cfg.name, {
-        hidden:!!line.hideText,
-        feedback:line.feedback || (line.result==='correct' ? {type:'correct'} : undefined),
-      });
+      let captioned = false;
+      const caption = () => {
+        if(captioned) return;
+        captioned = true;
+        logChat(line.speaker, line.hideText ? 'Listen to this line' : (line.caption || text), ch?.cfg.name, {
+          hidden:!!line.hideText,
+          feedback:line.feedback || (line.result==='correct' ? {type:'correct'} : undefined),
+        });
+      };
       Object.values(state.cast).forEach(c=>{ if(c!==ch) c.rig.hush(); });   // only the current speaker has a bubble
       if(dialogue){
         dialogue.querySelector('strong').textContent = ch?.cfg.name || 'You';
@@ -349,20 +354,22 @@
       const mood = line.mood || (state.arena && line.speaker==='krueger' ? 'boss' : '');
       if(cfg.voice && ch && line.speaker!=='you' && cfg.voice.enabled(line.speaker)){
         window.Dialogue?.speaker(line.speaker);
-        return cfg.voice.speak(text, line.speaker, {mood, onstart:()=>ch.rig.talk(0), onend:()=>ch.rig.stopTalk()})
-          .catch(()=>{ ch.rig.talk(ms); return wait(ms); });
+        return cfg.voice.speak(text, line.speaker, {mood, onstart:()=>{ caption(); ch.rig.talk(0); }, onend:()=>ch.rig.stopTalk()})
+          .then(()=>{ if(!captioned){ caption(); return wait(ms); } })
+          .catch(()=>{ caption(); return wait(ms); });
       }
       if(state.useVoice && state.voice && line.speaker!=='you'){
         return new Promise(res=>{
           speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(text); u.voice = state.voice; u.lang = state.voice.lang;
           u.rate = mood==='boss' ? 1.04 : .95; u.pitch = mood==='boss' ? .8 : 1;
-          u.onstart = ()=>ch?.rig.talk(0); u.onend = u.onerror = ()=>{ ch?.rig.stopTalk(); res(); };
+          u.onstart = ()=>{ caption(); ch?.rig.talk(0); }; u.onend = u.onerror = ()=>{ caption(); ch?.rig.stopTalk(); res(); };
           speechSynthesis.speak(u);
         });
       }
+      caption();
       ch?.rig.talk(ms);
-      return wait(line.speaker==='you' ? (state.arena ? 230 : 900) : ms);
+      return line.speaker==='you' ? Promise.resolve() : wait(ms);
     }
 
     // patience runs out: every mistake since the last boss makes her more annoyed → grumpy → angry (3rd = boss).
@@ -397,7 +404,6 @@
       // 3. the line itself (talking mouth + bubble / voice)
       const talking = speakLine(line);
       // 4. objects: the Stage Manager places/moves them while the line is spoken
-      if(!state.arena || d.enter.length || d.exit.length || d.offer.length) await wait(450);
       const giver = state.cast[line.speaker] ? line.speaker : (state.cast[line.to] ? line.to : anchor);
       const from = handsOf(giver);
       const layout = [];
@@ -407,7 +413,6 @@
         const def = p.def || cfg.props[p.id];
         const count = p.count || sm.items[p.id]?.count || 1;
         layout.push(await sm.place(p.id, def, {count, status:p.rejected?'reject':'on', from}));
-        await wait(140);
       }
       cfg.onLayout?.(line, layout.filter(Boolean));
       await talking;
@@ -416,8 +421,7 @@
       // 5. listeners react after hearing the line
       for(const e of d.expr.filter(e=>e.who!==line.speaker)) await setExpr(e.who,e.expr);
       // 6. departures last
-      for(const c of d.castExit){ await wait(700); await castMove(c.who, false); }
-      if(!state.arena) await wait(400);
+      for(const c of d.castExit) await castMove(c.who, false);
       return d;
     }
 

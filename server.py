@@ -1,6 +1,7 @@
 """Local game server and authenticated provider proxy.
 Run python server.py and open the local connection link printed in the terminal.
 """
+import re
 import json, os, threading, time, urllib.request, urllib.error, urllib.parse
 import xml.etree.ElementTree as ET
 from local_http import BodyError, LocalHandler, LocalServer
@@ -334,6 +335,39 @@ def _eleven_boss(text, level):
         v2 = dict(body, text=spoken, model_id="eleven_multilingual_v2", voice_settings=settings)
         with eleven_req("POST", path, v2, accept="audio/mpeg") as r: return r.read()
 
+# ---------- Lesson voices on ElevenLabs Flash: ~0.2 s per line, a real conversation pace ----------
+# LESSON_VOICE_PROVIDER = elevenlabs (default when a key is set) | other (Gemini/Gradium as before)
+LESSON_VOICE_PROVIDER = env_any("LESSON_VOICE_PROVIDER", default="elevenlabs" if ELEVEN_KEY else "").lower()
+LESSON_MODEL = env_any("ELEVENLABS_LESSON_MODEL", default="eleven_flash_v2_5")
+LESSON_VOICES = {   # who → ElevenLabs voice id
+    "krueger": env_any("ELEVENLABS_KRUEGER_VOICE", default="JCI9VPoN9V5VXKYAHRff"),   # "old woma": an elderly woman
+    "jonas":   env_any("ELEVENLABS_JONAS_VOICE",   default="bIHbv24MWmeRgasZH58o"),   # "Will": relaxed young man
+}
+# her annoyance 0-3: steadier/calmer → sharper, more emphatic and quicker
+LESSON_ANNOY = [
+    {"stability": 0.55, "style": 0.25, "speed": 1.0},
+    {"stability": 0.42, "style": 0.45, "speed": 1.05},
+    {"stability": 0.32, "style": 0.65, "speed": 1.1},
+    {"stability": 0.25, "style": 0.85, "speed": 1.15},
+]
+lesson_cache, lesson_lock = {}, threading.Lock()
+def eleven_lesson(text, who, annoy=0):
+    """One lesson line from ElevenLabs Flash. Jonas: relaxed and friendly. Krüger: annoyance via voice settings."""
+    annoy = max(0, min(int(annoy or 0), 3)) if who == "krueger" else 0
+    key = (who, text, annoy)
+    with lesson_lock:
+        if key in lesson_cache: return lesson_cache[key]
+    a = LESSON_ANNOY[annoy] if who == "krueger" else {"stability": 0.4, "style": 0.35, "speed": 1.0}
+    lang = "de" if who == "krueger" else ("de" if re.search(r"[äöüß]|\b(ich|und|bitte|danke|nicht|der|die|das)\b", text, re.I) and not re.search(r"\b(the|you|and|is|my|I)\b", text) else "en")
+    body = {"text": intensify(text, annoy) if who == "krueger" else text, "model_id": LESSON_MODEL, "language_code": lang,
+            "voice_settings": {"stability": a["stability"], "similarity_boost": 0.8, "style": a["style"], "use_speaker_boost": True, "speed": a["speed"]}}
+    path = f"/v1/text-to-speech/{urllib.parse.quote(LESSON_VOICES[who])}?output_format=mp3_44100_128"
+    def fetch():
+        with eleven_req("POST", path, body, accept="audio/mpeg") as r: return r.read()
+    audio = single_flight(("lesson",) + key, fetch)
+    with lesson_lock: lesson_cache[key] = audio
+    return audio
+
 def eleven_boss(text, level):
     key = (text, int(level))
     with eleven_lock:
@@ -486,7 +520,7 @@ def _pcm_to_wav(pcm, rate=24000):
     import struct
     return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
 
-def _gemini_tts(text, style, timeout=20):
+def _gemini_tts(text, style, timeout=20, voice=None):
     """Gemini TTS with a plain-language delivery prompt ("director's notes")."""
     import base64
     headers = {"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"}
@@ -498,7 +532,7 @@ def _gemini_tts(text, style, timeout=20):
                 "annotations": [{"type": "speech_metadata", "style": style}],
             }]}],
             "response_format": {"type": "audio"},
-            "generation_config": {"speech_config": [{"voice": GEMINI_TTS_VOICE}]},
+            "generation_config": {"speech_config": [{"voice": voice or GEMINI_TTS_VOICE}]},
         }
         req = urllib.request.Request(f"{GEMINI_BASE}/interactions", json.dumps(body).encode(), headers)
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -511,7 +545,7 @@ def _gemini_tts(text, style, timeout=20):
         prompt = f"### DIRECTOR'S NOTES\n{style}\n\n### TRANSCRIPT\n{text}"
         body = {"contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"responseModalities": ["AUDIO"],
-                                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": GEMINI_TTS_VOICE}}}}}
+                                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice or GEMINI_TTS_VOICE}}}}}
         req = urllib.request.Request(f"{GEMINI_BASE}/models/{urllib.parse.quote(GEMINI_TTS_MODEL)}:generateContent",
                                      json.dumps(body).encode(), headers)
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -532,7 +566,9 @@ def _gemini_boss(text, anger):
 # Every mistake since the last boss raises her annoyance (0 → 3; the 3rd mistake starts the boss fight).
 # Gemini TTS takes the delivery as plain language, so the same older woman's voice sounds more fed up each time.
 # KRUEGER_VOICE = gemini (default when a Gemini key exists) | gradium (her original voice, annoyance via pacing only)
-KRUEGER_VOICE = env_any("KRUEGER_VOICE", default="gemini" if GEMINI_KEY else "gradium").lower()
+# gradium (default): ~1.6 s per line, real conversation pace, annoyance via faster/clipped delivery
+# gemini: prompted annoyed voice, but ~3.5 s per line (too slow for back-and-forth)
+KRUEGER_VOICE = env_any("KRUEGER_VOICE", default="gradium").lower()
 GEMINI_ANNOYED = [
     "A busy, no-nonsense older German baker woman in her sixties. Dry, matter-of-fact and a little impatient, but polite. Clear, simple German at a natural pace.",
     "The same older baker woman, now slightly annoyed: a small sigh before she speaks, a tired, dry, unimpressed tone. Clear German.",
@@ -554,6 +590,25 @@ def krueger_voice(text, annoy):
         except Exception as e:
             print("[voice] Gemini lesson voice failed, using Gradium:", e)
     return gradium_tts(text, "krueger", f"annoyed{annoy}" if annoy else ""), "gradium"
+
+# ---------- Jonas: a natural, human voice for his (mostly English) lines ----------
+# Gradium's German voice reading English sounded robotic; Gemini TTS speaks both languages naturally and takes direction.
+JONAS_VOICE = env_any("JONAS_VOICE", default="Puck")   # an upbeat young male prebuilt voice
+JONAS_STYLE = ("A cheerful, laid-back flatmate in his twenties in Berlin, always a bit hungry, joking with a friend. "
+               "Warm, relaxed, natural and casual, with real human rhythm and small smiles in the voice. "
+               "Speak in the language of the text: natural native English for English lines, clear German for German words.")
+jonas_cache, jonas_lock = {}, threading.Lock()
+def jonas_voice(text):
+    if GEMINI_KEY:
+        with jonas_lock:
+            if text in jonas_cache: return jonas_cache[text]
+        try:
+            audio = single_flight(("jonas", text), lambda: _gemini_tts(text, JONAS_STYLE, timeout=8, voice=JONAS_VOICE))
+            with jonas_lock: jonas_cache[text] = audio
+            return audio
+        except Exception as e:
+            print("[voice] Gemini Jonas voice failed, using Gradium:", e)
+    return gradium_tts(text, "jonas", "")
 
 gem_boss_cache, gem_boss_lock = {}, threading.Lock()
 def gemini_boss(text, anger):
@@ -607,33 +662,44 @@ UNDERSTAND_SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "language":  {"type": "STRING", "enum": ["de", "en", "mixed", "other", "unclear"]},
-        "heard":     {"type": "STRING", "description": "the transcript exactly as given"},
-        "meant":     {"type": "STRING", "description": "what the learner most likely said, in their own language, with obvious speech-recognition errors fixed using the context (e.g. 'ein bar' → 'ein Bär'). Do NOT fix grammar mistakes."},
+        "heard":     {"type": "STRING", "description": "VERBATIM: exactly what the learner said, in the language they used, spelled the way it SOUNDED (a mispronounced 'Brötchen' that sounded like 'Brutschen' is written 'Brutschen'; English stays English). Never correct anything here."},
+        "meant":     {"type": "STRING", "description": "the words the learner was trying to say, in their own language (e.g. 'Brötchen' for a mispronounced 'Brutschen'). Do NOT fix grammar mistakes."},
         "german":    {"type": "STRING", "description": "the meaning in German"},
         "english":   {"type": "STRING", "description": "the meaning in English"},
-        "corrected": {"type": "BOOLEAN", "description": "true if 'meant' differs from 'heard' because of a likely mishearing"},
+        "corrected": {"type": "BOOLEAN", "description": "true if 'meant' differs from 'heard'"},
+        "pronunciation": {"type": "ARRAY", "description": "German words the learner clearly mispronounced (only real, noticeable mistakes; ignore accent)", "items": {"type": "OBJECT", "properties": {
+            "said": {"type": "STRING", "description": "how it sounded, spelled as heard"},
+            "word": {"type": "STRING", "description": "the German word they meant"},
+            "tip":  {"type": "STRING", "description": "one short English tip, e.g. 'ö is like the vowel in \"bird\" with rounded lips'"}}, "required": ["said", "word", "tip"]}},
         "objects":   {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
             "german":  {"type": "STRING"}, "english": {"type": "STRING", "description": "short description to draw it"},
             "emoji":   {"type": "STRING", "description": "one emoji that best shows the object, shown instantly while the drawing loads"},
             "plausible": {"type": "BOOLEAN", "description": "would this place realistically have it"},
             "sizeCm":  {"type": "NUMBER"}}, "required": ["german", "english", "plausible", "sizeCm"]}},
     },
-    "required": ["language", "heard", "meant", "german", "english", "corrected", "objects"],
+    "required": ["language", "heard", "meant", "german", "english", "corrected", "pronunciation", "objects"],
 }
 UNDERSTAND_SYSTEM = (
-    "You interpret one utterance from a learner of German in a role-play scene. The transcript comes from speech recognition "
-    "and may contain mishearings. Decide the language actually spoken (German, English or mixed). Fix only obvious "
-    "speech-recognition errors using the scene context (e.g. 'ein bar' said to a baker is most likely 'ein Bär' = a bear; "
-    "'brutchen' = 'Brötchen'), never the learner's grammar. Translate the meaning to German and English. List every physical "
-    "object the learner asks for or mentions, and whether the place would realistically have it."
+    "You interpret one utterance from a learner of German in a role-play scene. The learner may speak German, English or a mix, "
+    "and their pronunciation may be wrong. Decide the language ACTUALLY spoken from the sounds and words (English stays English, "
+    "even if a speech recogniser guessed German words). 'heard' is a faithful, verbatim transcript of what was said, spelled the "
+    "way it sounded: never fix pronunciation, word choice or grammar there. 'meant' is what they were trying to say (fix only "
+    "pronunciation/mishearing, never grammar). List clearly mispronounced German words in 'pronunciation' (not accents, only "
+    "mistakes a German would notice). Translate the meaning to German and English. List every physical object the learner asks "
+    "for or mentions, and whether the place would realistically have it."
 )
 def _understand(ctx):
     audio = ctx.pop("audio_b64", None)
     if not audio:
         return gemini_generate(UNDERSTAND_SYSTEM, json.dumps(ctx, ensure_ascii=False), UNDERSTAND_SCHEMA, 0.2)
     # listen to the actual recording: Gemini hears the sounds ("Bär" vs "Bar"), not just a lossy transcript
-    instruction = (UNDERSTAND_SYSTEM + " You are given the learner's RECORDING. Put exactly what they said into 'heard' "
-                   "(transcribe it yourself from the audio, in the language they used), then fill the other fields.")
+    # the browser/Gradium transcript ALWAYS assumes German and auto-corrects pronunciation: never let the model copy it
+    ctx["recogniserGuess_untrusted"] = ctx.pop("heard", "")
+    instruction = (UNDERSTAND_SYSTEM + " You are given the learner's RECORDING. Transcribe 'heard' yourself, from the AUDIO ONLY, "
+                   "in the language they actually used and spelled the way it sounded. 'recogniserGuess_untrusted' is a speech "
+                   "recogniser's guess: it always assumes German and silently fixes pronunciation, so it is often wrong (English "
+                   "turned into German words, 'Brutschen' turned into 'Brötchen'). Do NOT copy it; use it only as a weak hint. "
+                   "Decide 'language' from the audio. Then fill the other fields.")
     body = json.dumps({
         "systemInstruction": {"parts": [{"text": instruction}]},
         "contents": [{"role": "user", "parts": [
@@ -841,9 +907,24 @@ class Handler(LocalHandler):
                 return self.send_json({"error": "no GRADIUM_API_KEY configured"}, 503)
             try:
                 text, who, mood = str(data.get("text", ""))[:400], str(data.get("who", "krueger")), str(data.get("mood", ""))
+                ctype = "audio/wav"
                 # Frau Krüger in the lesson: her voice gets more annoyed with every mistake (prompted delivery)
-                if who == "krueger" and mood != "boss" and "annoy" in data:
+                lesson_line = who == "krueger" and mood != "boss"   # Jonas keeps his natural Gemini voice (his lines are fixed and prepared in advance)
+                if LESSON_VOICE_PROVIDER == "elevenlabs" and lesson_line:
+                    try:
+                        audio = eleven_lesson(text, who, data.get("annoy") or 0)   # fast: ~0.2 s
+                        ctype = "audio/mpeg"
+                    except Exception as e:
+                        print("[voice] ElevenLabs lesson voice failed, using the fallback:", e)
+                        audio = None
+                else:
+                    audio = None
+                if audio is not None:
+                    pass
+                elif who == "krueger" and mood != "boss" and "annoy" in data:
                     audio = krueger_voice(text, data.get("annoy") or 0)[0]
+                elif who == "jonas":
+                    audio = jonas_voice(text)         # natural human voice for Jonas
                 else:
                     audio = gradium_tts(text, who, mood)
             except urllib.error.HTTPError as e:
@@ -851,7 +932,7 @@ class Handler(LocalHandler):
             except Exception as e:
                 return self.send_json({"error": str(e)}, 500)
             self.send_response(200)
-            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(audio)))
             self.end_headers()
             self.wfile.write(audio)

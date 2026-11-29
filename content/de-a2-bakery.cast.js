@@ -12,7 +12,7 @@ window.CAST_DE_A2_BAKERY = (function(){
       summary: 'Strict old-school baker. Short sentences, little patience for mistakes, proud of her bread. Warms up when you try hard.',
       voice: {mood:'firm', rate:.9, pitch:.95},
       expr: {greet:'neutral', correct:'happy', wrong:'confused', offMenu:'annoyed', offMenuSilly:'surprised', soldOut:'sorry', bossTaunt:'angry', thanks:'happy', available:'happy', umm:'annoyed', english:'grumpy',
-             smallTalk:'annoyed', waiting:'annoyed', waitingAgain:'grumpy'},
+             pronunciation:'annoyed', smallTalk:'annoyed', waiting:'annoyed', waitingAgain:'grumpy'},
       lines: {
         greet:        ['Guten Morgen. Was darf es sein? Schnell, bitte.', 'Ja, bitte? Was möchten Sie? Ich habe nicht ewig Zeit.'],
         available:    ['Ja, das haben wir. Überraschung: Brot in der Bäckerei!', 'Natürlich. Wir sind ja eine Bäckerei.', 'Gerne. Und sonst noch etwas? Schnell, bitte.'],
@@ -26,6 +26,7 @@ window.CAST_DE_A2_BAKERY = (function(){
         thanks:       ['Danke. Bis morgen. Und üben Sie!', 'Danke schön. Bis morgen, Profi.'],
         bossTaunt:    ['Zu langsam! Mein Kaffee ist schon kalt!', 'Ist das alles? Wirklich?', 'Kein Ähm in der Bäckerei!', 'Fast! Aber nur fast.'],
         // she is busy: chit-chat and waiting make her impatient (and cost health)
+        pronunciation: ['Wie bitte? Noch einmal. Langsam und laut.', 'Fast! Aber das war kein Deutsch.', 'Oh! Fast richtig. Noch einmal, bitte.'],
         smallTalk:    ['Mein Tag? Gut. Und jetzt Brot?', 'Haha, schön. Aber was möchten Sie?', 'Keine Zeit! Mein Ofen ist warm.', 'Schön! Und? Brot oder kein Brot?'],
         waiting:      ['Hallo? Mein Kaffee ist schon kalt.', 'Und? Ich warte. Mein Ofen auch.', 'Schnell, bitte. Die Brötchen haben Hunger.'],
         waitingAgain: ['Ich warte. Und warte. Und warte.', 'Hallo?! Mein Kuchen ist schon sauer.', 'Schnell! Mein Ofen hat keine Zeit.'],

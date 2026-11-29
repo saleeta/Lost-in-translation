@@ -51,7 +51,6 @@
     detail.replaceChildren();
     detail.dataset.severity = line.dataset.severity || '';
     const text = line.querySelector('.line-words')?.textContent.trim();
-    if(text?.length > 90 && line.dataset.who!=='narrator') detail.append(el('p','detail-original',text));
     const englishLine = el('p','detail-english',line.dataset.english || 'Loading English…');
     detail.append(englishLine);
     const correction = el('p','detail-correction',line.dataset.correction || '');
@@ -78,6 +77,7 @@
   log.addEventListener('pointerover', event=>{
     const line = rowFor(event.target);
     if(event.pointerType==='touch' || !line || line.contains(event.relatedTarget) || pinned) return;
+    if(line.querySelector('.line-words').lang==='en') return;
     clearTimeout(timer);
     timer = setTimeout(()=>open(line),150);
   });

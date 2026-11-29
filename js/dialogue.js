@@ -12,7 +12,7 @@
   const atBottom = ()=>log.scrollHeight - log.clientHeight - log.scrollTop < 20;
   const updateLatest = ()=>{ if(latest) latest.hidden = !historyOpen() || atBottom(); };
 
-  function row(who, text, {name, hidden = false, pending = false, english = ''} = {}){
+  function row(who, text, {name, hidden = false, pending = false, english = '', lang} = {}){
     const line = document.createElement('div');
     line.className = 'chat-line' + (who==='you' ? ' you' : '');
     line.dataset.who = who;
@@ -24,7 +24,7 @@
     const words = document.createElement('span');
     words.className = 'line-words';
     words.textContent = text;
-    if(who==='narrator') words.lang = 'en';
+    if(lang || who==='narrator') words.lang = lang || 'en';
     const action = document.createElement('button');
     action.type = 'button';
     action.className = 'line-inspect';

@@ -161,6 +161,8 @@
     const base = window.Turn.judge({step, transcript, metrics, status:st, mode});
     // no words to work with (noise / silence / unintelligible): instant, no model call
     if(['noise','silence','unclear'].includes(base.verdict) || !window.CharacterAgents) return base;
+    // the exact answer or a known mistake: graded instantly (her reaction line follows separately, fast)
+    if(['correct','wrong'].includes(base.verdict) && !understood?.pronunciation?.length) return base;
     const agent = CharacterAgents.get(who);
     scene()?.express?.(who, 'thinking');   // she visibly considers what you said while the model answers
     const task = {asked:(step.npc||[]).map(n=>n.text).join(' '), prompt:step.prompt, step,

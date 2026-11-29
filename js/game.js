@@ -8,7 +8,6 @@
   // all markup goes through SafeDOM: html`` escapes every interpolated value, el() sets plain text unless given html``
   const { html, setHTML, el } = SafeDOM;
   const esc = s => html`${s}`;   // escaped text that can be placed inside html``
-  const wait = ms => new Promise(r=>setTimeout(r, ms));
   const cue = name => window.GameAudio?.play(name);
   const shuffle = a => { a = [...a]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   const QUEST_EN = {q2:'Order like a pro', q3:'Sold out!', q4:'That’ll be…', q5:'A little small talk'};
@@ -28,7 +27,7 @@
   let scene, run, wrongIx = 0, curQuest = null, hintStep = null;
 
   const contract = {
-    showLine(who, text, opts={}){ emit('showLine', who, text, opts); return scene.line({speaker:who, text, result:opts.result, cues:opts.cues, hideText:opts.hide, noProps:opts.noProps, feedback:opts.feedback, caption:opts.caption}); },
+    showLine(who, text, opts={}){ if(who==='you') document.querySelectorAll('#chatlog .live-caption').forEach(n=>n.remove()); emit('showLine', who, text, opts); return scene.line({speaker:who, text, result:opts.result, cues:opts.cues, hideText:opts.hide, noProps:opts.noProps, feedback:opts.feedback, caption:opts.caption}); },
     react(who, expr){ emit('react', who, expr); return scene.express(who, expr); },
     enter(who){ return scene.enter(who); },
     leave(who){ return scene.leave(who); },
@@ -61,7 +60,7 @@
   const moodNow = () => MOODS[Math.min(Math.max(run?.mistakes || 1, 1), MOODS.length) - 1];
   // a reaction to a mistake must look cross: friendly faces from the model/rules are replaced by her current mood
   const crossFace = expr => ['annoyed','grumpy','angry'].includes(expr) ? (MOODS.indexOf(expr) >= MOODS.indexOf(moodNow()) ? expr : moodNow()) : moodNow();
-  const LOSS_LABEL = {silly:'that makes no sense here', smalltalk:'no time for chit-chat', waiting:'you kept her waiting', umm:'ähm, ähm…', wrong:'wrong', grammar:'grammar'};
+  const LOSS_LABEL = {pronunciation:'pronunciation', silly:'that makes no sense here', smalltalk:'no time for chit-chat', waiting:'you kept her waiting', umm:'ähm, ähm…', wrong:'wrong', grammar:'grammar'};
 
   /* ---------- health: anything that gets a negative or sarcastic reaction from her costs HP ----------
      One loss per learner turn (a wrong answer and her sarcastic reply to it are charged once).
@@ -75,6 +74,7 @@
     hud(true);
     window.Voice?.setAnnoyance?.(run.mistakes);      // her voice gets more annoyed with every mistake (js/voice.js)
     scene?.setPatience?.(run.mistakes);             // and her face: annoyed → grumpy → angry
+    if(run.mistakes >= 2) window.Music?.stop?.();   // one step from the boss: the cheerful music stops, silence
   }
   const GameHealth = {
     resetPractice(){
@@ -151,15 +151,18 @@
   // ctx: {mode:'lesson'|'boss', onWrong(step, point), signal:{aborted}}  → resolves 'done' | 'aborted'
   function runStep(step, ctx={mode:'lesson'}){
     return new Promise(async resolve=>{
-      const panel = $('#panel'); panel.replaceChildren(el('p','waiting','…'));
+      const panel = $('#panel'); panel.replaceChildren();
       hintStep = null;
       renderHint();
       let finished = false, mistakes = 0, talking = null, arming = false;
       let impatience = null;   // her waiting/nagging timer for this question (lesson only)
-      let agentPraised = false; // the agent already commented on a right answer: no second compliment
       const micState = on => window.dispatchEvent(new CustomEvent('sprachwelt-mic', {detail:on}));
       const cancelTalk = ()=>{
-        if(talking){ talking.cancel(); talking = null; micState(false); }
+        if(talking){
+          talking.cancel(); talking = null; micState(false);
+          talkUI.btn.textContent = '🎤';
+          talkUI.btn.classList.remove('rec');
+        }
       };
       let finish = r => { if(finished) return; finished = true; cancelTalk(); resolve(r); };   // let: the waiting timer wraps it
       if(ctx.signal) ctx.signal.onabort = ()=>finish('aborted');
@@ -229,7 +232,7 @@
         // a boss fight may take over the panel; afterwards the step restarts cleanly
         if(await ctx.onWrong?.(step, point || step.point, kind)) finish('retry');
       }
-      async function onRight(sayText, caption=sayText){
+      async function onRight(sayText, caption=sayText, reply){
         cancelTalk();
         let gain = 0;
         if(ctx.mode==='lesson'){ hintStep = null; gain = Scoring.correct(run, step).xp; hud(false, gain); }
@@ -249,11 +252,11 @@
         }
         // she is sarcastic even when you're right: a short backhanded compliment ("Oh! Richtig. Überraschung!")
         const praiser = (step.npc && step.npc[0]?.who) || 'krueger';
-        if(ctx.mode==='lesson' && praiser==='krueger' && !agentPraised && window.Cast){
+        if(reply?.line){
+          await contract.showLine(praiser, reply.line, {noProps:true, cues:{expr:{[praiser]:reply.expr || 'happy'}}});
+        } else if(ctx.mode==='lesson' && praiser==='krueger' && window.Cast){
           await contract.showLine(praiser, Cast.line(praiser, 'correct').text, {noProps:true, cues:{expr:{[praiser]:'happy'}}});
         }
-        agentPraised = false;
-        await wait(500);
         finish('done');
       }
 
@@ -265,19 +268,44 @@
       let talkUI = null, relistens = 0, spokenChoice = '';
       async function handleTurn(res, opts={}){
         if(finished || !window.Turn) return;
-        const local = ctx.mode==='boss' && Turn.judge({step, transcript:res.transcript, metrics:res.metrics, status:res.status, mode:ctx.mode});
-        const immediate = local && (['correct','wrong','noise','silence','unclear'].includes(local.verdict) || local.hesitation.heavy);
+        if(res.status==='speech' && res.transcript && window.Dialogue?.draft){ const d = Dialogue.draft(res.transcript); d?.classList.add('settled'); }
+        const local = Turn.judge({step, transcript:res.transcript, metrics:res.metrics, status:res.status, mode:ctx.mode});
+        const expected = local.choice
+          ? (step.sentence || '___').replace('___', local.choice.t)
+          : step.model || step.answer;
+        const exactAnswer = local.ok && expected && Scoring.norm(res.transcript)===Scoring.norm(expected);
+        const immediate = exactAnswer || (ctx.mode==='boss' && (['correct','wrong','noise','silence','unclear'].includes(local.verdict) || local.hesitation.heavy));
         // the understanding agent listens to the recording: exact words, language, translation, objects
         let u = null;
-        if(!immediate && window.Agents?.understand && res.status === 'speech' && (res.wav || res.transcript)){
+        if(!immediate && window.Agents?.understand && res.status === 'speech' && res.wav){
           window.Dialogue?.setStatus('Checking your answer…','you');
           u = await Agents.understand({heard: res.transcript || '', wav: res.wav || null, step});
+          if(finished) return;
           if(u){ res = {...res, transcript: u.heard || u.meant || res.transcript}; if(talkUI?.input) talkUI.input.value = res.transcript; }
         }
         if(u){ Agents.rejectObjects(u); Agents.pendingUnderstanding = u; }   // the transcript line gets language + translation
-        const v = immediate ? local : window.Agents ? await Agents.judgeTurn({step, transcript:res.transcript, metrics:res.metrics, status:res.status, who:npcOf(), mode:ctx.mode, understood:u})
-                                                    : Turn.judge({step, transcript:res.transcript, metrics:res.metrics, status:res.status, mode:ctx.mode});
+        // the transcript shows what you SAID (verbatim); grammar and content are judged on what you MEANT
+        const judgeText = u ? (u.meant || u.heard || res.transcript) : res.transcript;
+        let v;
+        if(u?.language==='en' && ctx.mode==='lesson'){
+          // English is English, even if the recogniser guessed German words
+          const l = window.Cast ? Cast.line(npcOf(), 'english') : {text:'Bitte auf Deutsch!'};
+          v = {verdict:'deviation', reason:'english', heart:true, xpDelta:-5, expr:'grumpy', line:l.text, hesitation:{heavy:false, score:0},
+               fb:`That was English${u.english ? ` („${u.english}“)` : ''}. Say it in German${u.german ? `: „${u.german}“` : ''}.`};
+        } else v = immediate ? local : window.Agents ? await Agents.judgeTurn({step, transcript:judgeText, metrics:res.metrics, status:res.status, who:npcOf(), mode:ctx.mode, understood:u})
+                                                     : Turn.judge({step, transcript:judgeText, metrics:res.metrics, status:res.status, mode:ctx.mode});
+        // pronunciation: the right words said wrongly is a (smaller) mistake, with a tip
+        const sounds = (u?.pronunciation || []).filter(p=>p.said && p.word && p.said.toLowerCase()!==p.word.toLowerCase());
+        const soundTip = sounds.map(p=>`You said „${p.said}“, it's „${p.word}“: ${p.tip}`).join(' ');
+        if(sounds.length && ctx.mode==='lesson' && v.verdict==='correct'){
+          const l = window.Cast ? Cast.line(npcOf(), 'pronunciation') : {text:'Wie bitte? Noch einmal. Langsam und laut.'};
+          await onWrong(res.transcript, soundTip, null, 'pronunciation', {line:l.text, expr:'annoyed'});
+          if(!finished && opts.auto) startTalk(true);
+          return;
+        }
+        if(sounds.length && v.fb && v.verdict!=='correct') v = {...v, fb: v.fb + ' ' + soundTip};
         const npc = npcOf();
+        if(finished) return;
         const heard = res.transcript || '';
         if(ctx.mode==='boss' && v.hesitation.heavy && v.verdict!=='correct'){ await onWrong(heard || '…', 'Ähm, ähm, ähm! Say it in one go.', null, 'filler'); return; }
         // a turn without any words is not "ähm": it is keeping her waiting
@@ -301,14 +329,16 @@
               if(opts.auto && !finished && relistens++ < 8) startTalk(true);
               return;
             }
-            contract.react(npc, v.expr); await contract.showLine(npc, v.line);
+            if(ctx.mode!=='boss'){
+              contract.react(npc, v.expr);
+              await contract.showLine(npc, v.line);
+            }
             if(opts.auto && relistens++ < 2) startTalk(true);
             return;
           case 'correct':
             if(v.choice){ const b = [...body.querySelectorAll('.choices button')].find(x=>x.textContent===v.choice.t && !x.disabled); if(b){ spokenChoice = heard; b.click(); return; } }
             if(v.xpDelta && ctx.mode==='lesson'){ run.xp += v.xpDelta; }
-            if(v.line){ contract.react(npc, v.expr); contract.showLine(npc, v.line); agentPraised = true; }
-            await onRight((step.type==='tiles' ? step.say || step.answer + '.' : heard.replace(/[.!?]*$/,'') + '.'), heard);
+            await onRight((step.type==='tiles' ? step.say || step.answer + '.' : heard.replace(/[.!?]*$/,'') + '.'), heard, v);
             return;
           case 'wrong':
             if(v.choice){ const b = [...body.querySelectorAll('.choices button')].find(x=>x.textContent===v.choice.t && !x.disabled); if(b){ spokenChoice = heard; b.click(); return; } }
@@ -330,7 +360,7 @@
         }
       }
       async function startTalk(auto){
-        if(finished || talking || arming || !talkUI) return;
+        if(finished || talking || arming || !talkUI || talkUI.root.classList.contains('typing')) return;
         if(!window.Listen?.supported()) return;
         arming = true;
         try{
@@ -339,11 +369,11 @@
             onState: st => { talkUI.root.dataset.state = st; if(st==='done') window.Dialogue?.setStatus('Checking your answer…','you'); },
             onLevel: (_, speaking) => { if(speaking) panel.dispatchEvent(new Event('input')); } });
           arming = false;
-          if(finished){ session.cancel(); micState(false); return; }
+          if(finished || talkUI.root.classList.contains('typing')){ session.cancel(); micState(false); return; }
           talking = session;
           talkUI.btn.textContent = '■'; talkUI.btn.classList.add('rec');
           const res = await session.done;
-          if(talking && talking!==session) return;
+          if(talking!==session) return;
           talking = null; micState(false); talkUI.btn.textContent = '🎤'; talkUI.btn.classList.remove('rec');
           if(res.status === 'cancelled' || finished) return;
           if(res.transcript && talkUI.input) talkUI.input.value = res.transcript;
@@ -354,16 +384,22 @@
       function buildTalk(withInput){
         const root = el('div','talk'), btn = el('button','mic','🎤')
         btn.type = 'button'; btn.setAttribute('aria-label','Start or stop recording'); root.append(btn);
-        btn.onclick = ()=>{ if(talking) talking.stop(); else { relistens = 0; startTalk(true); } };
+        btn.onclick = ()=>{ if(talking) talking.stop(); else { root.classList.remove('typing'); relistens = 0; startTalk(true); } };
         let input = null;
         if(withInput){
           // typing is the fallback: tucked behind a small keyboard button so the mic stays the hero
           const kb = el('button','kb-toggle','⌨'); kb.type = 'button'; kb.title = 'Type instead'; kb.setAttribute('aria-label','Type your answer instead');
-          kb.onclick = ()=>{ root.classList.toggle('typing'); if(root.classList.contains('typing')) input?.focus(); };
+          kb.onclick = ()=>{ root.classList.toggle('typing'); if(root.classList.contains('typing')){ cancelTalk(); input?.focus(); } };
           root.append(kb);
           input = el('input'); input.placeholder = 'Type your answer…'; input.autocomplete = 'off';
           const check = el('button','primary','Check');
-          const send = ()=>{ const t = input.value.trim(); if(t) handleTurn({status:'speech', transcript:t, metrics:null}); };
+          const send = async ()=>{
+            const t = input.value.trim();
+            if(!t || check.disabled || finished) return;
+            check.disabled = true;
+            try { await handleTurn({status:'speech', transcript:t, metrics:null}); }
+            finally { if(!finished) check.disabled = false; }
+          };
           check.onclick = send; input.addEventListener('keydown', e=>{ if(e.key==='Enter') send(); });
           const row = el('div','speakrow'); row.append(input, check); root.append(row);
         }
@@ -452,12 +488,12 @@
       /* --- speaking (or typing) --- */
       if(step.type==='speak'){
         body.append(buildTalk(true));
-        if(window.Listen && Listen.supported()) setTimeout(()=>startTalk(true), 350);   // hands-free: just start talking
-        else setTimeout(()=>talkUI.input?.focus(), 50);
+        if(window.Listen && Listen.supported()) void startTalk(true);
+        else talkUI.input?.focus();
       } else if(['note','choice','listen','gap','tiles','pay'].includes(step.type)){
         // voice first: the written answer controls are hidden, so every question listens hands-free
         body.append(buildTalk(true));
-        if(window.Listen && Listen.supported()) setTimeout(()=>startTalk(true), 350);
+        if(window.Listen && Listen.supported()) void startTalk(true);
       }
       ctx.onReady?.();   // the learner can answer from now on (boss timers start here)
       if(ctx.mode==='lesson') impatience = waitImpatiently();
@@ -482,7 +518,7 @@
           const line = window.Cast ? Cast.line(npc, nudges === 1 ? 'waiting' : 'waitingAgain') : {text: nudges === 1 ? 'Na? Ich warte.' : 'Schnell, bitte! Ich habe Kunden.', expr:'annoyed'};
           const face = nudges === 1 ? crossFace('annoyed') : crossFace('grumpy');
           contract.react(npc, face);
-          if(nudges > 1) GameHealth.penalize('waiting');      // the first nudge is a warning, then waiting costs health
+          if(nudges > 1){ GameHealth.penalize('waiting'); window.Music?.stop?.(); }   // waiting costs health; the shop music dies away
           await contract.showLine(npc, line.text, {noProps:true, cues:{expr:{[npc]: face}}});
           arm();
         }
@@ -502,6 +538,7 @@
 
   /* ---------- lesson flow ---------- */
   async function playLesson(){
+    $('#panel').replaceChildren();
     document.body.classList.add('bakery-active');
     run = Scoring.newRun(L); wrongIx = 0; hud(false); setCurQuest(null);
     window.Dialogue?.clear();
@@ -524,6 +561,7 @@
           await Boss.run({lesson:L, run, contract, scene, runStep, skill:b.skill, reason:b.reason, hud, setCurQuest});
           setCurQuest(q); hud(true);
           window.Voice?.setAnnoyance?.(0);   // the boss is over: patience restored
+          window.Music?.start?.();             // and the shop music comes back
           scene.resetPatience?.();
           return true;
         };
@@ -696,6 +734,24 @@
     $('#hintBtn').onclick = ()=>{ if(hintStep && Scoring.useHint(run,hintStep)){ cue('hint'); renderHint(); } };
     $('#panel').replaceChildren(el('p','waiting','Press “Let’s go!” to start.'));
     titleScreen();
+    // warm up Jonas' intro voice (natural voice takes a few seconds per new line; the server caches it)
+    if(Voice.mode()==='gradium'){
+      const lines = [...L.intro.filter(n=>n.who==='jonas').map(n=>n.text), ...(L.boss?.intro||[]).filter(n=>n.who==='jonas').map(n=>n.text),
+                     ...(L.boss?.jonas||[]), ...Object.values(window.Cast?.cast?.jonas?.lines||{}).flat()];
+      const queue = [...new Set(lines)].filter(t=>!/\{item\}/.test(t));
+      const next = ()=>{ const text = queue.shift(); if(!text) return;
+        fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text, who:'jonas'})}).catch(()=>{}).finally(next); };
+      next(); next();   // two at a time, intro first
+      const hers = [...new Set(L.quests.flatMap(q=>q.steps.flatMap(st=>[...(st.npc||[]).filter(n=>n.who==='krueger' && !n.hide).map(n=>n.text), ...(st.ask ? [st.ask] : [])])))];
+      const nextHer = ()=>{ const item = hers.shift(); if(!item) return;
+        const {text, annoy=0} = typeof item==='string' ? {text:item} : item;
+        fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text, who:'krueger', mood:'', annoy})}).catch(()=>{}).finally(nextHer); };
+      // her stock reactions, at the annoyance level they are usually said with (the server caches each voice line)
+      const bank = window.Cast?.cast?.krueger?.lines || {};
+      const atLevel = {greet:0, available:0, correct:1, thanks:1, wrong:1, umm:1, english:1, offMenu:1, offMenuSilly:1, pronunciation:1, smallTalk:1, waiting:1, waitingAgain:2, soldOut:1};
+      for(const [b, lvl] of Object.entries(atLevel)) (bank[b]||[]).forEach(text=>!/\{/.test(text) && hers.push({text, annoy:lvl}));
+      nextHer();
+    }
     if(location.hash === '#scene') closeOverlay();   // QA: screenshot the bare scene
   }
 

@@ -34,9 +34,6 @@
 
   // the same situations, in the boss fight: angry and sarcastic, but never insulting, no polite fillers
   const BOSS_LINES = {
-    noise:     'Was? Ich höre nur Lärm!',
-    silence:   'Hallo? Ich warte!',
-    unclear:   'Was? Noch einmal. Laut und klar!',
     hesitant:  'Ähm, ähm, ähm! Raus damit!',
     onPurpose: 'Schön. Aber das war nicht die Frage!',
     english:   'Englisch? In meiner Bäckerei? Mutig!',

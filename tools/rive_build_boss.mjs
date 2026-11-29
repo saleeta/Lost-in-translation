@@ -12,7 +12,7 @@
 //   Talk / Blink  bool `talking` moves her mouth; she blinks
 // Run: node tools/rive_build_boss.mjs
 import { k, hold, track, wobble, pts, spikes, smooth, newScene, writeSpec, compile, centeredImport } from './rive_lib.mjs';
-import { addKrueger, faceTracks, talkAnims, talkLayers, HAIR_SHAPES } from './krueger_rig.mjs';
+import { addKrueger, addFists, faceTracks, talkAnims, talkLayers, HAIR_SHAPES, ARMS } from './krueger_rig.mjs';
 
 const OUT_SPEC = 'assets/rive/specs/boss.json';
 const OUT_RIV = 'assets/rive/boss.riv';
@@ -82,7 +82,7 @@ for (const st of STRANDS) {
   add({ id: st.id + 'Hair', parent: st.id, type: 'polygon', x: 0, y: 0, closed: true, points: strandPts(st.len, 12),
     fill: { color: '#f8d769' }, stroke: { color: '#d9a43a', thickness: 2.5, join: 'round' } });
 }
-addKrueger({ scene, add, group, z }, { id: 'rig', parent: 'herG', x: 0, y: 0, scale: HER.s, browColor: '#b8913f' });
+addKrueger({ scene, add, group, z }, { id: 'rig', parent: 'herG', x: 0, y: 0, scale: HER.s, browColor: '#b8913f', splitArms: true });
 group({ id: 'crownG', parent: 'rig', x: 0, y: -585 });   // after 'rig' so the parent exists
 for (const st of STRANDS) group({ id: st.id, parent: 'crownG', x: st.x, y: st.y, rotation: st.a + 90, scaleY: 0 });
 // glowing eyes (on top of her face rig)
@@ -94,10 +94,26 @@ for (const [S, x] of [['L', -14], ['R', 14]]) {
 
 /* ---------- golden baking weapons in her hands ---------- */
 // hand positions in her rig (from the F13 drawing's arms): left hand, right hand
-const HANDS = { L: { x: -113, y: -135, rot: 28 }, R: { x: 108, y: -135, rot: -28 } };
 const GOLD = '#f5c542', GOLD_D = '#a8740c', GOLD_L = '#fff2a8';
 const WEAPON = 1.5;   // the golden weapons are big enough to look dangerous
-for (const [S, h] of Object.entries(HANDS)) group({ id: `hand${S}`, parent: 'rig', x: h.x, y: h.y, rotation: h.rot, opacity: 0 });
+// fighting-game guard: elbows out, forearms bent up (foreshortened toward the camera), fists by her chest
+const GUARD = { L: { upper: 28, fore: -168 }, R: { upper: -28, fore: 168 } };   // shoulder and elbow angles (0 = hanging)
+const FORE_SHORT = 1;                          // (Rive-drawn forearms are already guard length)
+const WEAPON_WORLD = { L: -42, R: 42 };        // the golden weapons stand up out of her fists
+const HANDS = Object.fromEntries(['L', 'R'].map((S) => [S, {
+  x: ARMS[S].hand.x, y: ARMS[S].hand.y,                       // hand inside the forearm (unshortened)
+  rot: WEAPON_WORLD[S] - (GUARD[S].upper + GUARD[S].fore) }]));
+const handY = (S, sc) => +(ARMS[S].hand.y * sc).toFixed(1);    // hand follows the forearm's foreshortening
+// where her fist is in rig coordinates for a given pose
+const rot = (v, deg) => { const a = deg * Math.PI / 180; return { x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) }; };
+const fistRig = (S, upper, fore, sc) => { const A = ARMS[S], e = rot(A.elbow, upper), h = rot({ x: A.hand.x, y: A.hand.y * sc }, upper + fore);
+  return { x: A.shoulder.x + e.x + h.x, y: A.shoulder.y + e.y + h.y }; };
+// a pose as tracks: [frame, upper, fore, foreshortening, ease]
+const armPose = (S, keys) => [
+  track(`arm${S}G`, 'rotation', k(keys.map(([f, u, , , e]) => [f, u, e]))),
+  track(`fore${S}G`, 'rotation', k(keys.map(([f, , fo, , e]) => [f, fo, e]))),
+];
+for (const [S, h] of Object.entries(HANDS)) group({ id: `hand${S}`, parent: `fore${S}G`, x: h.x, y: h.y, rotation: h.rot, opacity: 0 });
 // right hand: a golden rolling pin held like a club (pivot in her fist)
 add({ id: 'gPinGlow', parent: 'handR', type: 'rect', x: 0, y: -62, width: 44, height: 150, cornerRadius: 22, fill: { color: GOLD_L }, opacity: 0.35 });
 add({ id: 'gPinBody', parent: 'handR', type: 'rect', x: 0, y: -66, width: 30, height: 112, cornerRadius: 14, fill: { color: GOLD }, stroke: { color: GOLD_D, thickness: 3 } });
@@ -137,13 +153,16 @@ UT.pan = { x: 860, y: 490 };
 const UTENSILS = ['spoon', 'pin', 'whisk', 'spatula', 'pan'];
 
 /* ---------- sparkles (shown as rage rises) ---------- */
+addFists({ add, group });
 group({ id: 'sparkShow', x: 0, y: 0, opacity: 0 });
 const SPARKS = [['spark0', 360, 150, 46], ['spark1', 668, 120, 54], ['spark2', 700, 420, 40], ['spark3', 330, 470, 44]];
 for (const [id, x, y, size] of SPARKS) { centeredImport(scene, { id, spec: 'assets/rive/fx/sparkles.json', parent: 'sparkShow', x, y, size, opacity: 0, z: z.value }); z.value += 1; }
 
 /* ---------- breads (F13 drawings) + flour poof ---------- */
 // her hands in the artboard while she floats in the centre (herG at HER, rig scaled HER.s)
-const handArt = (S) => ({ x: Math.round(512 + HANDS[S].x * HER.s), y: Math.round(HER.y - 8 + HANDS[S].y * HER.s) });
+const WIND = { L: { upper: 150, fore: 0 }, R: { upper: -150, fore: 0 } };   // throw wind-up: arm straight up behind her head
+const handArt = (S) => { const f = fistRig(S, (WIND[S].upper + 40 * Math.sign(WIND[S].upper)) / 2, 0, 0.9);
+  return { x: Math.round(512 + f.x * HER.s), y: Math.round(HER.y - 8 + f.y * HER.s) }; };
 const BREADS = [
   ['breadA', 'assets/rive/frag/brezel.json', 'handR', handArt('R').x, handArt('R').y],
   ['breadB', 'assets/rive/frag/laugenstange.json', 'handL', handArt('L').x, handArt('L').y],
@@ -200,6 +219,7 @@ scene.animations.push({ name: 'dormant', fps: 60, duration: 60, loop: 'loop', tr
   ...hairColor((i, d) => [{ frame: 0, color: HAIR_BROWN[i] }, { frame: d, color: HAIR_BROWN[i] }], 60),
   ...STRANDS.map((st) => track(st.id, 'scaleY', hold(0, 60))),
   track('handL', 'opacity', hold(0, 60)), track('handR', 'opacity', hold(0, 60)),
+  ...armPose('L', [[0, 0, 0, 1], [60, 0, 0, 1]]), ...armPose('R', [[0, 0, 0, 1], [60, 0, 0, 1]]),
   track('gloomShow', 'opacity', hold(0, 60)), track('cracksShow', 'opacity', hold(0, 60)),
   track('herG', 'x', hold(FROM.x, 60)), track('herG', 'y', hold(FROM.y, 60)),
   track('herG', 'scaleX', hold(FROM.s, 60)), track('herG', 'scaleY', hold(FROM.s, 60)),
@@ -225,7 +245,9 @@ scene.animations.push({ name: 'powerUp', fps: 60, duration: PU, loop: 'oneShot',
   track('herG', 'rotation', k([[0, 0], [PU, 0]])),
   // her side curls lift, then the strands rise one after another
   track('k_stdp25', 'rotation', k([[0, 0], [24, 0], [52, -28, 'ease-out'], [PU, -24]])),
-  // the golden weapons flash into her hands
+  // her arms fly up into the attack pose (overshoot, then hold), the golden weapons flash into her hands
+  ...['L', 'R'].flatMap((S) => { const g = GUARD[S];
+    return armPose(S, [[0, 0, 0, 1], [36, 0, 0, 1], [54, g.upper * 1.25, g.fore * 1.05, FORE_SHORT * 0.9, 'ease-out'], [66, g.upper, g.fore, FORE_SHORT, 'ease-in-out'], [PU, g.upper, g.fore, FORE_SHORT]]); }),
   ...['handL', 'handR'].flatMap((h) => [track(h, 'opacity', k([[0, 0], [58, 0], [62, 1], [PU, 1]])),
     track(h, 'scaleX', k([[0, 0.3], [58, 0.3], [70, WEAPON * 1.2, 'ease-out'], [80, WEAPON, 'ease-in-out'], [PU, WEAPON]])),
     track(h, 'scaleY', k([[0, 0.3], [58, 0.3], [70, WEAPON * 1.2, 'ease-out'], [80, WEAPON, 'ease-in-out'], [PU, WEAPON]]))]),
@@ -249,13 +271,20 @@ const idle = [
   track('flash', 'opacity', hold(0, D)), track('arenaG', 'opacity', hold(1, D)), track('auraShow', 'opacity', hold(1, D)),
   track('auraShow', 'scaleX', hold(1, D)), track('auraShow', 'scaleY', hold(1, D)),
   track('auraShow', 'x', hold(AURA.x, D)), track('auraShow', 'y', wobble(AURA.y, 9, D, 2)),
-  track('herG', 'opacity', hold(1, D)), track('herG', 'x', hold(HER.x, D)),
+  track('herG', 'opacity', hold(1, D)),
+  // weight onto the right foot, back, onto the left foot, back (twice); the free foot lifts
+  track('herG', 'x', k([[0, HER.x], [30, HER.x + 14, 'ease-in-out'], [60, HER.x], [90, HER.x - 14, 'ease-in-out'], [120, HER.x], [150, HER.x + 14, 'ease-in-out'], [180, HER.x], [210, HER.x - 14, 'ease-in-out'], [D, HER.x]])),
+  track('k_stdp17', 'y', k([[0, 678.8], [30, 666, 'ease-out'], [60, 678.8, 'ease-in'], [150, 666, 'ease-out'], [180, 678.8, 'ease-in'], [D, 678.8]])),
+  track('k_stdp22', 'y', k([[0, 680.35], [60, 680.35], [90, 668, 'ease-out'], [120, 680.35, 'ease-in'], [210, 668, 'ease-out'], [D, 680.35, 'ease-in']])),
   track('herG', 'scaleX', hold(1, D)), track('herG', 'scaleY', hold(1, D)),
-  track('herG', 'y', wobble(HER.y - 8, 9, D, 2)), track('herG', 'rotation', wobble(0, 1, D)),
+  track('herG', 'y', k(Array.from({ length: 9 }, (_, i) => [i * 30, i % 2 ? HER.y - 20 : HER.y - 6, 'ease-in-out']))),   // bounce
+  track('herG', 'rotation', k(Array.from({ length: 5 }, (_, i) => [i * 60, [0, 2.5, 0, -2.5, 0][i], 'ease-in-out']).concat([[D, 0]]).filter((v, i, a) => a.findIndex((w) => w[0] === v[0]) === i))),
   track('k_stdp25', 'rotation', wobble(-24, 4, D, 3)), track('k_stdp26', 'rotation', wobble(24, -4, D, 3)),
   track('handL', 'opacity', hold(1, D)), track('handR', 'opacity', hold(1, D)),
   track('handL', 'scaleX', hold(WEAPON, D)), track('handL', 'scaleY', hold(WEAPON, D)), track('handR', 'scaleX', hold(WEAPON, D)), track('handR', 'scaleY', hold(WEAPON, D)),
   track('handL', 'rotation', wobble(HANDS.L.rot, 6, D, 2)), track('handR', 'rotation', wobble(HANDS.R.rot, -6, D, 2)),
+  ...['L', 'R'].flatMap((S) => { const g = GUARD[S], sg = S === 'L' ? 1 : -1;
+    return armPose(S, Array.from({ length: 9 }, (_, i) => [i * 30, g.upper + (i % 2 ? 5 : -2) * sg, g.fore + (i % 2 ? -6 : 2) * sg, FORE_SHORT, 'ease-in-out'])); }),
   track('gPinGlow', 'opacity', wobble(0.35, 0.2, D, 6)), track('gWhiskGlow', 'opacity', wobble(0.3, 0.2, D, 5)),
   track('gloomShow', 'opacity', hold(1, D)), track('cracksShow', 'opacity', hold(1, D)),
   track('gloom', 'scaleX', wobble(1, 0.05, D, 2)), track('gloom', 'scaleY', wobble(1, 0.05, D, 2)),
@@ -326,8 +355,8 @@ scene.animations.push({ name: 'throwNone', fps: 60, duration: 30, loop: 'loop', 
   ...BREADS.map(([id]) => track(id, 'opacity', hold(0, 30))), track('poof', 'opacity', hold(0, 30))] });
 // how she launches each bread: a big overhead swing of the golden weapon in that hand
 const SWING = {
-  handR:   [[0, HANDS.R.rot], [8, HANDS.R.rot - 70, 'ease-out'], [16, HANDS.R.rot + 75, 'ease-in'], [34, HANDS.R.rot, 'ease-in-out'], [T, HANDS.R.rot]],
-  handL:   [[0, HANDS.L.rot], [8, HANDS.L.rot + 70, 'ease-out'], [16, HANDS.L.rot - 75, 'ease-in'], [34, HANDS.L.rot, 'ease-in-out'], [T, HANDS.L.rot]],
+  handR:   [[0, HANDS.R.rot], [8, HANDS.R.rot - 30, 'ease-out'], [16, HANDS.R.rot + 40, 'ease-in'], [34, HANDS.R.rot, 'ease-in-out'], [T, HANDS.R.rot]],
+  handL:   [[0, HANDS.L.rot], [8, HANDS.L.rot + 30, 'ease-out'], [16, HANDS.L.rot - 40, 'ease-in'], [34, HANDS.L.rot, 'ease-in-out'], [T, HANDS.L.rot]],
   spoon:   [[0, 0], [6, -35, 'ease-out'], [14, 70, 'ease-in'], [30, 0, 'ease-in-out'], [T, 0]],       // catapult
   pin:     [[0, -12], [8, 40, 'ease-out'], [16, -90, 'ease-in'], [36, -12, 'ease-in-out'], [T, -12]], // batting swing
   spatula: [[0, 0], [6, 25, 'ease-out'], [14, -60, 'ease-in'], [32, 0, 'ease-in-out'], [T, 0]],       // flip
@@ -337,6 +366,10 @@ for (const [id, , ut, x, y] of BREADS) {
   const s1 = 7;   // ~630 px across when it reaches the camera
   scene.animations.push({ name: 'throw' + id.slice(-1), fps: 60, duration: T, loop: 'oneShot', tracks: [
     track(ut, 'rotation', k(SWING[ut])),
+    // the throwing arm: wind back over her head, whip forward and down, back up into the attack pose
+    ...((S) => { const g = GUARD[S], w = WIND[S], sg = S === 'L' ? 1 : -1;
+      return armPose(S, [[0, g.upper, g.fore, FORE_SHORT], [9, w.upper, w.fore, 1, 'ease-out'], [16, 40 * sg, -20 * sg, 0.7, 'ease-in'],
+                         [36, g.upper, g.fore, FORE_SHORT, 'ease-in-out'], [T, g.upper, g.fore, FORE_SHORT]]); })(ut === 'handR' ? 'R' : 'L'),
     // she throws her whole body into it
     track('herG', 'rotation', k([[0, 0], [8, ut === 'handR' ? 7 : -7, 'ease-out'], [18, ut === 'handR' ? -5 : 5, 'ease-in'], [38, 0, 'ease-in-out'], [T, 0]])),
     track(id, 'opacity', k([[0, 0], [10, 0], [12, 1], [50, 1], [55, 0], [T, 0]])),
