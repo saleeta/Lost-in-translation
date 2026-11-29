@@ -80,10 +80,29 @@
     }
     if (lvl >= 2) tone(t + 0.25, { f0: 62, f1: 48, peak: 0.45, a: 0.01, d: 0.25 });         // a heartbeat starts to pound
     if (lvl >= 3) {                                                                          // K.O.: everything goes muffled and dark
-      for (const [dt, pk] of [[0.55, 0.5], [0.85, 0.38], [1.5, 0.3], [1.8, 0.22], [2.6, 0.14], [2.9, 0.1]]) tone(t + dt, { f0: 58, f1: 44, peak: pk, a: 0.01, d: 0.22 });
+      // the recorded last breath (assets/audio/last-breath.mp3) fades in as the screen blurs to black;
+      // the synthesized slowing heartbeat only stands in if the file can't play
+      lastBreath(t + 0.4).catch(() => {
+        for (const [dt, pk] of [[0.55, 0.5], [0.85, 0.38], [1.5, 0.3], [1.8, 0.22], [2.6, 0.14], [2.9, 0.1]]) tone(t + dt, { f0: 58, f1: 44, peak: pk, a: 0.01, d: 0.22 });
+      });
       if (music) { music.filter.frequency.cancelScheduledValues(t); music.filter.frequency.setTargetAtTime(380, t + 0.3, 0.5); }
       if (drone) drone.out.gain.setTargetAtTime(0, t + 0.5, 0.6);
     }
+  }
+
+  /* ---------- K.O.: a recorded last breath ---------- */
+  let breathBuf = null, breathSrc = null;
+  async function lastBreath(at) {
+    if (muted() || !audio()) return;
+    if (!breathBuf) breathBuf = await ctx.decodeAudioData(await (await fetch('assets/audio/last-breath.mp3')).arrayBuffer());
+    const src = breathSrc = ctx.createBufferSource(); src.buffer = breathBuf;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.9, at + 1.2);            // breathes in as the blur closes
+    g.gain.setValueAtTime(0.9, at + Math.max(1.3, breathBuf.duration - 1.5));
+    g.gain.exponentialRampToValueAtTime(0.0001, at + breathBuf.duration);
+    src.connect(g).connect(sfxOut);
+    src.start(Math.max(at, ctx.currentTime));
   }
 
   /* ---------- music: muffled → ripped open, faster with every hit ---------- */
@@ -154,6 +173,8 @@
     },
     reset() {
       hits = 0; level = 0;
+      try { breathSrc?.stop(); } catch (e) { /* already finished */ }
+      breathSrc = null;
       const o = document.getElementById('screenDamage');
       if (o) { o.classList.remove('hit'); o.dataset.level = 0; }   // every layer fades back out on its own transition
       if (drone && ctx) {
