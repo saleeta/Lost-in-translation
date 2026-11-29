@@ -700,13 +700,11 @@ class Handler(SimpleHTTPRequestHandler):
         env_path = os.path.join(ROOT, ".env")
         try:
             target = self.translate_path(self.path)
-        except Exception:
-            return True
-        if os.path.realpath(target) == os.path.realpath(env_path):
-            return True
-        try:
+            if os.path.realpath(target) == os.path.realpath(env_path):
+                return True
             return os.path.exists(target) and os.path.exists(env_path) and os.path.samefile(target, env_path)
-        except OSError:
+        except Exception:
+            # fail closed: any path that cannot be resolved safely (e.g. embedded NUL bytes) is refused
             return True
 
     def send_head(self):
