@@ -27,8 +27,15 @@
     const p = 'r'+(++uid);
     const doc = new DOMParser().parseFromString(m[0].replace(/id="component-/g,`id="${p}-c-`),'image/svg+xml');
     const svg = doc.documentElement;
-    svg.querySelectorAll('script,foreignObject').forEach(n=>n.remove());
-    [svg, ...svg.querySelectorAll('*')].forEach(n=>[...n.attributes].forEach(a=>{ if(/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+    svg.querySelectorAll('script,foreignObject,iframe,object,embed').forEach(n=>n.remove());
+    // animation elements that rewrite an href at runtime could reintroduce a script URL after sanitization
+    svg.querySelectorAll('animate,set,animateTransform,animateMotion').forEach(n=>{
+      if(/href/i.test(n.getAttribute('attributeName')||'')) n.remove();
+    });
+    // event handlers are dropped, and links/references may only point to a same-document fragment (e.g. "#id")
+    [svg, ...svg.querySelectorAll('*')].forEach(n=>[...n.attributes].forEach(a=>{
+      if(/^on/i.test(a.name) || (/^href$/i.test(a.localName) && !a.value.startsWith('#'))) n.removeAttribute(a.name);
+    }));
     svg.querySelectorAll('g[data-component-id]').forEach(g=>{
       const c = doc.createTreeWalker(g, NodeFilter.SHOW_COMMENT).nextNode();
       if(c) g.setAttribute('data-label', c.nodeValue.trim());
