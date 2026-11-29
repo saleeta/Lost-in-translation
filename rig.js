@@ -30,9 +30,11 @@
     svg.querySelectorAll('script,foreignObject,iframe,object,embed').forEach(n=>n.remove());
     // animation elements that rewrite an href at runtime could reintroduce a script URL after sanitization
     svg.querySelectorAll('animate,set,animateTransform,animateMotion').forEach(n=>{
-      if(/href/i.test(n.getAttribute('attributeName')||'')) n.remove();
+      const target = (n.getAttribute('attributeName')||'').trim();
+      if(/href/i.test(target) || /^(?:[^:]*:)?on/i.test(target)) n.remove();
     });
-    // event handlers are dropped, and links/references may only point to a same-document fragment (e.g. "#id")
+    // event handlers are dropped from the root <svg> as well as every descendant (querySelectorAll('*') never
+    // yields the root), and links/references may only point to a same-document fragment (e.g. "#id")
     [svg, ...svg.querySelectorAll('*')].forEach(n=>[...n.attributes].forEach(a=>{
       if(/^on/i.test(a.name) || (/^href$/i.test(a.localName) && !a.value.startsWith('#'))) n.removeAttribute(a.name);
     }));

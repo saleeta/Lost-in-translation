@@ -283,7 +283,8 @@ function cleanSvg(raw, prefix){
   if(svg.nodeName !== 'svg') throw new Error('bad svg');
   svg.querySelectorAll('script,foreignObject,iframe,object,embed').forEach(n=>n.remove());
   svg.querySelectorAll('animate,set,animateTransform,animateMotion').forEach(n=>{
-    if(/href/i.test(n.getAttribute('attributeName')||'')) n.remove();
+    const target = (n.getAttribute('attributeName')||'').trim();
+    if(/href/i.test(target) || /^(?:[^:]*:)?on/i.test(target)) n.remove();
   });
   [svg, ...svg.querySelectorAll('*')].forEach(n=>[...n.attributes].forEach(a=>{
     if(/^on/i.test(a.name) || (/^href$/i.test(a.localName) && !a.value.startsWith('#'))) n.removeAttribute(a.name);
