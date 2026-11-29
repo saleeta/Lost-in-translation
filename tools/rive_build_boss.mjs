@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Boss form: "Super-Krüger". Frau Krüger herself powers up (same rig as krueger.riv, so she
 // keeps her headscarf, apron, pearl earrings, lashes, lipstick and wrinkles). Her hair turns
-// glowing silver-gold, a crown of soft golden flames rises behind her headscarf, her eyes glow,
+// glowing silver-gold, her curls lift and golden strands rise from her hairline (no artwork swap), her eyes glow,
 // and she floats in a golden aura inside her oven-hot bakery. Her baking utensils fly around
 // her by magic and launch the F13 breads at the learner: the wooden spoon catapults the Brezel,
 // the rolling pin bats the Laugenstange, the spatula flips the Brötchen, the pan swats the Roggenbrot.
@@ -65,19 +65,50 @@ add({ id: 'flameInnerB', parent: 'flamesB', type: 'polygon', x: 0, y: 20, points
 
 /* ---------- Frau Krüger, floating ---------- */
 const HER = { x: 512, y: 640, s: 0.84 };
+// her pose in the normal scene, in boss-artboard units: slot x 57 %, feet on the 89 % floor, 48 % of the stage tall
+const FROM = { x: 584.6, y: 594.1, s: 0.48 / HER.s };
 group({ id: 'herG', x: HER.x, y: HER.y, opacity: 0 });
-// crown of soft golden flames behind her headscarf: drawn first (lower z) so it sits behind her body
-const crown = smooth([[-46, 8], ...spikes({ count: 7, inner: 46, outer: 104, jitter: 0.25, seed: 5, startDeg: -168, sweepDeg: 156 }), [46, 8]], true, 0.2);
-const crownBig = smooth([[-53, 9], ...spikes({ count: 7, inner: 53, outer: 120, jitter: 0.25, seed: 5, startDeg: -168, sweepDeg: 156 }), [53, 9]], true, 0.2);
-add({ id: 'crownGlow', parent: 'crownG', type: 'polygon', x: 0, y: 0, points: crownBig, fill: { color: '#fff1a8' }, opacity: 0.5 });
-add({ id: 'crown', parent: 'crownG', type: 'polygon', x: 0, y: 0, points: crown, fill: { color: '#f8d769' }, stroke: { color: '#d9a43a', thickness: 3, join: 'round' } });
+// Super-saiyan hair, rigged like a real Rive character: her own hair recolours (no artwork swap), her side curls
+// lift, and seven separate golden strands grow out of her hairline one after another. Each strand pivots at its root
+// and sways on its own rhythm (hair physics). Drawn first (lower z) so the strands sit behind her headscarf.
+const STRANDS = Array.from({ length: 7 }, (_, i) => {
+  const a = -150 + i * 20;                                   // fan from upper-left to upper-right
+  const len = [70, 92, 108, 118, 108, 92, 70][i];
+  return { id: `strand${i}`, a, len, x: +(Math.cos(a * Math.PI / 180) * 34).toFixed(1), y: +(Math.sin(a * Math.PI / 180) * 26 + 10).toFixed(1) };
+});
+const strandPts = (len, w) => smooth([[-w, 0], [-w * 0.75, -len * 0.45], [-w * 0.2, -len * 0.85], [0, -len], [w * 0.35, -len * 0.8], [w * 0.8, -len * 0.4], [w, 0]], false, 0.18);
+for (const st of STRANDS) {
+  add({ id: st.id + 'Glow', parent: st.id, type: 'polygon', x: 0, y: 0, closed: true, points: strandPts(st.len * 1.12, 17), fill: { color: '#fff1a8' }, opacity: 0.45 });
+  add({ id: st.id + 'Hair', parent: st.id, type: 'polygon', x: 0, y: 0, closed: true, points: strandPts(st.len, 12),
+    fill: { color: '#f8d769' }, stroke: { color: '#d9a43a', thickness: 2.5, join: 'round' } });
+}
 addKrueger({ scene, add, group, z }, { id: 'rig', parent: 'herG', x: 0, y: 0, scale: HER.s, browColor: '#b8913f' });
 group({ id: 'crownG', parent: 'rig', x: 0, y: -585 });   // after 'rig' so the parent exists
+for (const st of STRANDS) group({ id: st.id, parent: 'crownG', x: st.x, y: st.y, rotation: st.a + 90, scaleY: 0 });
 // glowing eyes (on top of her face rig)
 group({ id: 'eyesGlow', parent: 'face', x: 0, y: 0, opacity: 0 });
 for (const [S, x] of [['L', -14], ['R', 14]]) {
   add({ id: `eyeHalo${S}`, parent: 'eyesGlow', type: 'ellipse', x, y: 0.5, width: 15, height: 9, fill: { color: '#fff07a' }, opacity: 0.55 });
   add({ id: `eyeCore${S}`, parent: 'eyesGlow', type: 'ellipse', x, y: 0.5, width: 4, height: 4, fill: { color: '#fffef0' } });
+}
+
+/* ---------- golden baking weapons in her hands ---------- */
+// hand positions in her rig (from the F13 drawing's arms): left hand, right hand
+const HANDS = { L: { x: -113, y: -135, rot: 28 }, R: { x: 108, y: -135, rot: -28 } };
+const GOLD = '#f5c542', GOLD_D = '#a8740c', GOLD_L = '#fff2a8';
+const WEAPON = 1.5;   // the golden weapons are big enough to look dangerous
+for (const [S, h] of Object.entries(HANDS)) group({ id: `hand${S}`, parent: 'rig', x: h.x, y: h.y, rotation: h.rot, opacity: 0 });
+// right hand: a golden rolling pin held like a club (pivot in her fist)
+add({ id: 'gPinGlow', parent: 'handR', type: 'rect', x: 0, y: -62, width: 44, height: 150, cornerRadius: 22, fill: { color: GOLD_L }, opacity: 0.35 });
+add({ id: 'gPinBody', parent: 'handR', type: 'rect', x: 0, y: -66, width: 30, height: 112, cornerRadius: 14, fill: { color: GOLD }, stroke: { color: GOLD_D, thickness: 3 } });
+add({ id: 'gPinShine', parent: 'handR', type: 'rect', x: -7, y: -70, width: 5, height: 80, cornerRadius: 2.5, fill: { color: GOLD_L }, opacity: 0.9 });
+add({ id: 'gPinGrip', parent: 'handR', type: 'rect', x: 0, y: 8, width: 13, height: 34, cornerRadius: 6, fill: { color: '#d99a1c' }, stroke: { color: GOLD_D, thickness: 2.5 } });
+add({ id: 'gPinTop', parent: 'handR', type: 'rect', x: 0, y: -136, width: 13, height: 30, cornerRadius: 6, fill: { color: '#d99a1c' }, stroke: { color: GOLD_D, thickness: 2.5 } });
+// left hand: a golden whisk
+add({ id: 'gWhiskGlow', parent: 'handL', type: 'ellipse', x: 0, y: -78, width: 80, height: 118, fill: { color: GOLD_L }, opacity: 0.3 });
+add({ id: 'gWhiskGrip', parent: 'handL', type: 'rect', x: 0, y: -6, width: 14, height: 52, cornerRadius: 7, fill: { color: '#d99a1c' }, stroke: { color: GOLD_D, thickness: 2.5 } });
+for (const [i, w] of [[0, 54], [1, 34], [2, 14]].entries()) {
+  add({ id: `gWhiskLoop${i}`, parent: 'handL', type: 'ellipse', x: 0, y: -74, width: w[1], height: 92, stroke: { color: GOLD, thickness: 3.5 } });
 }
 
 /* ---------- flying baking utensils ---------- */
@@ -111,17 +142,51 @@ const SPARKS = [['spark0', 360, 150, 46], ['spark1', 668, 120, 54], ['spark2', 7
 for (const [id, x, y, size] of SPARKS) { centeredImport(scene, { id, spec: 'assets/rive/fx/sparkles.json', parent: 'sparkShow', x, y, size, opacity: 0, z: z.value }); z.value += 1; }
 
 /* ---------- breads (F13 drawings) + flour poof ---------- */
+// her hands in the artboard while she floats in the centre (herG at HER, rig scaled HER.s)
+const handArt = (S) => ({ x: Math.round(512 + HANDS[S].x * HER.s), y: Math.round(HER.y - 8 + HANDS[S].y * HER.s) });
 const BREADS = [
-  ['breadA', 'assets/rive/frag/brezel.json', 'spoon', UT.spoon.x, UT.spoon.y - 108],
-  ['breadB', 'assets/rive/frag/laugenstange.json', 'pin', UT.pin.x - 40, UT.pin.y - 20],
-  ['breadC', 'assets/rive/frag/broetchen.json', 'spatula', UT.spatula.x, UT.spatula.y - 95],
-  ['breadD', 'assets/rive/frag/roggenbrot.json', 'pan', UT.pan.x, UT.pan.y - 20],
+  ['breadA', 'assets/rive/frag/brezel.json', 'handR', handArt('R').x, handArt('R').y],
+  ['breadB', 'assets/rive/frag/laugenstange.json', 'handL', handArt('L').x, handArt('L').y],
+  ['breadC', 'assets/rive/frag/broetchen.json', 'handR', handArt('R').x, handArt('R').y],
+  ['breadD', 'assets/rive/frag/roggenbrot.json', 'handL', handArt('L').x, handArt('L').y],
 ];
 for (const [id, spec, , x, y] of BREADS) { centeredImport(scene, { id, spec, x, y, size: 90, opacity: 0, z: z.value }); z.value += 1; }
 group({ id: 'poof', x: 512, y: 410, opacity: 0 });
 for (const [i, [px, py, w]] of [[-40, 0, 90], [35, -10, 80], [0, -35, 70], [-10, 30, 85], [50, 25, 60], [-60, -25, 55]].entries()) {
   add({ id: `poof${i}`, parent: 'poof', type: 'ellipse', x: px, y: py, width: w, height: w * 0.8, fill: { color: '#fff8ec' }, opacity: 0.85 });
 }
+// darkness closing in from the edges (Main shows it, Rage pulls it tighter, idle makes it breathe)
+group({ id: 'gloomShow', x: 512, y: 344, opacity: 0 });
+group({ id: 'gloomG', parent: 'gloomShow', x: 0, y: 0 });
+add({ id: 'gloom', parent: 'gloomG', type: 'rect', x: 0, y: 0, width: 1500, height: 1100,
+  fill: { gradient: { type: 'radial', start: { x: 0, y: 0 }, end: { x: 470, y: 0 },
+    stops: [{ color: '#00000000', position: 0 }, { color: '#00000000', position: 0.5 }, { color: '#c81a0006', position: 0.8 }, { color: '#f50a0003', position: 1 }] } } });   // colours are #AARRGGBB
+// glowing red cracks crawling in from the screen edges (they grow with her rage)
+group({ id: 'cracksShow', x: 0, y: 0, opacity: 0 });
+const EDGE_CRACKS = [
+  [[0, 120], [60, 140], [95, 128], [150, 170], [200, 160], [240, 205]],
+  [[0, 520], [70, 500], [110, 530], [165, 490], [215, 515], [260, 470]],
+  [[1024, 90], [960, 120], [925, 104], [870, 150], [820, 140], [780, 190]],
+  [[1024, 560], [955, 540], [910, 575], [860, 530], [805, 555], [760, 505]],
+  [[330, 0], [345, 55], [320, 90], [355, 140], [338, 185]],
+  [[700, 0], [688, 60], [715, 100], [690, 150], [708, 190]],
+  [[420, 688], [440, 640], [415, 600], [450, 560]],
+  [[610, 688], [590, 645], [618, 600], [596, 565]],
+];
+const CRACKS = EDGE_CRACKS.map((c, i) => `crack${i}`);
+EDGE_CRACKS.forEach((c, i) => {
+  add({ id: `crackGlow${i}`, parent: 'cracksShow', type: 'polygon', x: 0, y: 0, closed: false, points: pts(c), opacity: 0.45,
+    stroke: { color: '#ff3a1a', thickness: 9, cap: 'round', join: 'round', trim: { start: 0, end: 0 } } });
+  add({ id: `crack${i}`, parent: 'cracksShow', type: 'polygon', x: 0, y: 0, closed: false, points: pts(c),
+    stroke: { color: '#ffd0a0', thickness: 2.5, cap: 'round', join: 'round', trim: { start: 0, end: 0 } } });
+});
+// embers drifting up through the gloom
+group({ id: 'embersG', x: 0, y: 0, opacity: 0 });
+const EMBERS = Array.from({ length: 12 }, (_, i) => ({ id: `ember${i}`, x: 90 + ((i * 83) % 860), size: 4 + (i % 3) * 2 }));
+EMBERS.forEach((e) => add({ id: e.id, parent: 'embersG', type: 'ellipse', x: e.x, y: 700, width: e.size, height: e.size, fill: { color: '#ff7a2a' }, opacity: 0 }));
+// red lightning flashes (Rage decides how strong)
+group({ id: 'stormG', x: 0, y: 0, opacity: 0 });
+add({ id: 'storm', parent: 'stormG', type: 'rect', x: 512, y: 344, width: 1024, height: 688, fill: { color: '#ff5a4a' }, opacity: 0, blendMode: 'screen' });
 add({ id: 'flash', type: 'rect', x: 512, y: 344, width: 1024, height: 688, fill: { color: '#fffbe6' }, opacity: 0 });
 
 /* ---------- Main layer ---------- */
@@ -133,20 +198,42 @@ scene.animations.push({ name: 'dormant', fps: 60, duration: 60, loop: 'loop', tr
   ...VISIBLE.map((id) => track(id, 'opacity', hold(0, 60))), track('flash', 'opacity', hold(0, 60)),
   ...SPARKS.map(([id]) => track(id, 'opacity', hold(0, 60))),
   ...hairColor((i, d) => [{ frame: 0, color: HAIR_BROWN[i] }, { frame: d, color: HAIR_BROWN[i] }], 60),
-  track('crownG', 'scaleY', hold(0, 60)), ...faceTracks('angry', 60)] });
+  ...STRANDS.map((st) => track(st.id, 'scaleY', hold(0, 60))),
+  track('handL', 'opacity', hold(0, 60)), track('handR', 'opacity', hold(0, 60)),
+  track('gloomShow', 'opacity', hold(0, 60)), track('cracksShow', 'opacity', hold(0, 60)),
+  track('herG', 'x', hold(FROM.x, 60)), track('herG', 'y', hold(FROM.y, 60)),
+  track('herG', 'scaleX', hold(FROM.s, 60)), track('herG', 'scaleY', hold(FROM.s, 60)),
+  track('k_stdp25', 'rotation', hold(0, 60)), track('k_stdp26', 'rotation', hold(0, 60)),
+  ...faceTracks('angry', 60)] });
 
 const PU = 120;
 scene.animations.push({ name: 'powerUp', fps: 60, duration: PU, loop: 'oneShot', tracks: [
-  track('flash', 'opacity', k([[0, 0], [10, 0.95, 'ease-out'], [34, 0, 'ease-in'], [PU, 0]])),
+  track('flash', 'opacity', k([[0, 0], [40, 0], [46, 0.55, 'ease-out'], [64, 0, 'ease-in'], [PU, 0]])),   // a burst at the peak, not a cut
   track('arenaG', 'opacity', k([[0, 0], [6, 0], [16, 1, 'ease-out'], [PU, 1]])),
   track('auraShow', 'opacity', k([[0, 0], [12, 1, 'ease-out'], [PU, 1]])),
+  // the aura ignites around her where she stands and travels with her to the centre
+  track('auraShow', 'x', k([[0, FROM.x], [10, FROM.x], [56, AURA.x, 'ease-in-out'], [PU, AURA.x]])),
+  track('auraShow', 'y', k([[0, FROM.y - (HER.y - AURA.y) * FROM.s], [10, FROM.y - (HER.y - AURA.y) * FROM.s], [56, AURA.y - 26, 'ease-in-out'], [80, AURA.y, 'ease-in-out'], [PU, AURA.y]])),
   track('auraShow', 'scaleX', k([[0, 0.2], [26, 1.2, 'ease-out'], [46, 1, 'ease-in-out'], [PU, 1]])),
   track('auraShow', 'scaleY', k([[0, 0.2], [26, 1.2, 'ease-out'], [46, 1, 'ease-in-out'], [PU, 1]])),
-  track('herG', 'opacity', k([[0, 0], [12, 1], [PU, 1]])),
-  // she rises off the floor and settles into a float
-  track('herG', 'y', k([[0, HER.y + 30], [40, HER.y - 22, 'ease-out'], [70, HER.y - 6, 'ease-in-out'], [PU, HER.y - 8]])),
-  track('herG', 'x', hold(HER.x, PU)), track('herG', 'rotation', hold(0, PU)),
-  track('crownG', 'scaleY', k([[0, 0], [36, 0], [56, 1.2, 'ease-out'], [72, 1, 'ease-in-out'], [PU, 1]])),
+  track('herG', 'opacity', k([[0, 1], [PU, 1]])),
+  // from her spot behind the counter she rises, grows and glides into the centre, then settles into a float
+  track('herG', 'x', k([[0, FROM.x], [10, FROM.x], [56, HER.x, 'ease-in-out'], [PU, HER.x]])),
+  track('herG', 'y', k([[0, FROM.y], [10, FROM.y + 6, 'ease-out'], [56, HER.y - 26, 'ease-in-out'], [80, HER.y - 6, 'ease-in-out'], [PU, HER.y - 8]])),
+  track('herG', 'scaleX', k([[0, FROM.s], [10, FROM.s * 0.97, 'ease-out'], [56, 1.04, 'ease-in-out'], [74, 1, 'ease-in-out'], [PU, 1]])),
+  track('herG', 'scaleY', k([[0, FROM.s], [10, FROM.s * 0.95, 'ease-out'], [56, 1.06, 'ease-in-out'], [74, 1, 'ease-in-out'], [PU, 1]])),
+  track('herG', 'rotation', k([[0, 0], [PU, 0]])),
+  // her side curls lift, then the strands rise one after another
+  track('k_stdp25', 'rotation', k([[0, 0], [24, 0], [52, -28, 'ease-out'], [PU, -24]])),
+  // the golden weapons flash into her hands
+  ...['handL', 'handR'].flatMap((h) => [track(h, 'opacity', k([[0, 0], [58, 0], [62, 1], [PU, 1]])),
+    track(h, 'scaleX', k([[0, 0.3], [58, 0.3], [70, WEAPON * 1.2, 'ease-out'], [80, WEAPON, 'ease-in-out'], [PU, WEAPON]])),
+    track(h, 'scaleY', k([[0, 0.3], [58, 0.3], [70, WEAPON * 1.2, 'ease-out'], [80, WEAPON, 'ease-in-out'], [PU, WEAPON]]))]),
+  // darkness and cracks seep in from the edges as she powers up
+  track('gloomShow', 'opacity', k([[0, 0], [70, 1, 'ease-in'], [PU, 1]])),
+  track('cracksShow', 'opacity', k([[0, 0], [50, 0], [80, 1], [PU, 1]])),
+  track('k_stdp26', 'rotation', k([[0, 0], [24, 0], [52, 28, 'ease-out'], [PU, 24]])),
+  ...STRANDS.map((st, i) => { const f = 30 + [3, 2, 1, 0, 1, 2, 3][i] * 5; return track(st.id, 'scaleY', k([[0, 0], [f, 0], [f + 16, 1.18, 'ease-out'], [f + 28, 1, 'ease-in-out'], [PU, 1]])); }),
   ...hairColor((i) => [{ frame: 0, color: HAIR_BROWN[i] }, { frame: 30, color: HAIR_BROWN[i] }, { frame: 52, color: HAIR_GOLD }, { frame: PU, color: HAIR_GOLD }], PU),
   track('eyesGlow', 'opacity', k([[0, 0], [50, 0], [62, 1, 'ease-out'], [PU, 1]])),
   // utensils whoosh in one after another
@@ -161,9 +248,20 @@ const periodic = (fn, step = 6) => k(Array.from({ length: D / step + 1 }, (_, j)
 const idle = [
   track('flash', 'opacity', hold(0, D)), track('arenaG', 'opacity', hold(1, D)), track('auraShow', 'opacity', hold(1, D)),
   track('auraShow', 'scaleX', hold(1, D)), track('auraShow', 'scaleY', hold(1, D)),
+  track('auraShow', 'x', hold(AURA.x, D)), track('auraShow', 'y', wobble(AURA.y, 9, D, 2)),
   track('herG', 'opacity', hold(1, D)), track('herG', 'x', hold(HER.x, D)),
+  track('herG', 'scaleX', hold(1, D)), track('herG', 'scaleY', hold(1, D)),
   track('herG', 'y', wobble(HER.y - 8, 9, D, 2)), track('herG', 'rotation', wobble(0, 1, D)),
-  track('crownG', 'scaleY', wobble(1, 0.07, D, 8)), track('crownG', 'scaleX', wobble(1, 0.03, D, 6)),
+  track('k_stdp25', 'rotation', wobble(-24, 4, D, 3)), track('k_stdp26', 'rotation', wobble(24, -4, D, 3)),
+  track('handL', 'opacity', hold(1, D)), track('handR', 'opacity', hold(1, D)),
+  track('handL', 'scaleX', hold(WEAPON, D)), track('handL', 'scaleY', hold(WEAPON, D)), track('handR', 'scaleX', hold(WEAPON, D)), track('handR', 'scaleY', hold(WEAPON, D)),
+  track('handL', 'rotation', wobble(HANDS.L.rot, 6, D, 2)), track('handR', 'rotation', wobble(HANDS.R.rot, -6, D, 2)),
+  track('gPinGlow', 'opacity', wobble(0.35, 0.2, D, 6)), track('gWhiskGlow', 'opacity', wobble(0.3, 0.2, D, 5)),
+  track('gloomShow', 'opacity', hold(1, D)), track('cracksShow', 'opacity', hold(1, D)),
+  track('gloom', 'scaleX', wobble(1, 0.05, D, 2)), track('gloom', 'scaleY', wobble(1, 0.05, D, 2)),
+  track('storm', 'opacity', k([[0, 0], [62, 0], [64, 0.55], [68, 0.1], [70, 0.4], [80, 0], [168, 0], [170, 0.6], [178, 0], [D, 0]])),
+  ...STRANDS.flatMap((st, i) => [track(st.id, 'rotation', wobble(st.a + 90, 5 + (i % 3), D, 2 + (i % 3))),
+    track(st.id, 'scaleY', wobble(1, 0.06, D, 4 + (i % 4)))]),
   track('eyesGlow', 'opacity', wobble(0.85, 0.15, D, 6)),
   ...hairColor(() => [{ frame: 0, color: HAIR_GOLD }, { frame: D, color: HAIR_GOLD }], D),
   track('raysAG', 'rotation', k([[0, 0], [D, 20, 'linear']])), track('raysBG', 'rotation', k([[0, 0], [D, -30, 'linear']])),
@@ -197,10 +295,20 @@ SPARKS.forEach(([id], i) => {
     track(id, 'scaleX', k([[0, 0.5], [b, 0.5], [b + 10, 1.1, 'ease-out'], [b + 44, 0.7], [D, 0.5]])),
     track(id, 'scaleY', k([[0, 0.5], [b, 0.5], [b + 10, 1.1, 'ease-out'], [b + 44, 0.7], [D, 0.5]])));
 });
+EMBERS.forEach((e, i) => {
+  const off = (i * 0.29) % 1, ph = (t) => (t + off) % 1, sway = (i % 2 ? 1 : -1) * (10 + (i % 4) * 6);
+  idle.push(track(e.id, 'y', periodic((t) => 700 - 640 * ph(t))),
+    track(e.id, 'x', periodic((t) => e.x + sway * Math.sin(ph(t) * Math.PI * 4))),
+    track(e.id, 'opacity', periodic((t) => { const p = ph(t); return p < 0.1 ? p * 9 : Math.max(0, 0.9 - p); })));
+});
 scene.animations.push({ name: 'rageIdle', fps: 60, duration: D, loop: 'loop', tracks: idle });
 
 /* ---------- Rage layer (blend by `rage`) ---------- */
-const rageAnim = (name, s, glow, outer, inner, sparks, tint) => ({ name, fps: 60, duration: 60, loop: 'loop', tracks: [
+const rageAnim = (name, s, glow, outer, inner, sparks, tint, threat) => ({ name, fps: 60, duration: 60, loop: 'loop', tracks: [
+  track('gloomG', 'scaleX', hold(threat.gloom, 60)), track('gloomG', 'scaleY', hold(threat.gloom, 60)),
+  ...CRACKS.flatMap((c, i) => [track(c, 'trimEnd', hold(threat.cracks, 60)), track(`crackGlow${i}`, 'trimEnd', hold(threat.cracks, 60))]),
+  track('embersG', 'opacity', hold(threat.embers, 60)), track('stormG', 'opacity', hold(threat.storm, 60)),
+  ...['L', 'R'].map((S) => ({ target: `eyeHalo${S}`, property: 'fillColor', keyframes: [{ frame: 0, color: threat.eyes }, { frame: 60, color: threat.eyes }] })),
   track('auraSize', 'scaleX', hold(s, 60)), track('auraSize', 'scaleY', hold(s * 1.04, 60)),
   track('auraGlow', 'opacity', hold(glow, 60)),
   { target: 'flameOuter', property: 'fillColor', keyframes: [{ frame: 0, color: outer }, { frame: 60, color: outer }] },
@@ -208,15 +316,18 @@ const rageAnim = (name, s, glow, outer, inner, sparks, tint) => ({ name, fps: 60
   { target: 'flameInner', property: 'fillColor', keyframes: [{ frame: 0, color: inner }, { frame: 60, color: inner }] },
   track('sparkShow', 'opacity', hold(sparks, 60)), track('arenaTint', 'opacity', hold(tint, 60)),
 ] });
-scene.animations.push(rageAnim('rageCalm', 0.85, 0.14, '#ffc43a', '#fff0a0', 0.3, 0));
-scene.animations.push(rageAnim('rageMax', 1.15, 0.26, '#ff7a1a', '#ffd84a', 1, 0.3));
+// rage 0: the threat is only creeping in; rage 3: darkness closes in, cracks reach the middle, lightning, red eyes
+scene.animations.push(rageAnim('rageCalm', 0.85, 0.14, '#ffc43a', '#fff0a0', 0.3, 0, { gloom: 1.45, cracks: 0.18, embers: 0.35, storm: 0, eyes: '#fff07a' }));
+scene.animations.push(rageAnim('rageMax', 1.15, 0.26, '#ff7a1a', '#ffd84a', 1, 0.3, { gloom: 0.92, cracks: 1, embers: 1, storm: 1, eyes: '#ff2a1a' }));
 
 /* ---------- Throw layer ---------- */
 const T = 66;
 scene.animations.push({ name: 'throwNone', fps: 60, duration: 30, loop: 'loop', tracks: [
   ...BREADS.map(([id]) => track(id, 'opacity', hold(0, 30))), track('poof', 'opacity', hold(0, 30))] });
-// how each utensil launches its bread
+// how she launches each bread: a big overhead swing of the golden weapon in that hand
 const SWING = {
+  handR:   [[0, HANDS.R.rot], [8, HANDS.R.rot - 70, 'ease-out'], [16, HANDS.R.rot + 75, 'ease-in'], [34, HANDS.R.rot, 'ease-in-out'], [T, HANDS.R.rot]],
+  handL:   [[0, HANDS.L.rot], [8, HANDS.L.rot + 70, 'ease-out'], [16, HANDS.L.rot - 75, 'ease-in'], [34, HANDS.L.rot, 'ease-in-out'], [T, HANDS.L.rot]],
   spoon:   [[0, 0], [6, -35, 'ease-out'], [14, 70, 'ease-in'], [30, 0, 'ease-in-out'], [T, 0]],       // catapult
   pin:     [[0, -12], [8, 40, 'ease-out'], [16, -90, 'ease-in'], [36, -12, 'ease-in-out'], [T, -12]], // batting swing
   spatula: [[0, 0], [6, 25, 'ease-out'], [14, -60, 'ease-in'], [32, 0, 'ease-in-out'], [T, 0]],       // flip
@@ -226,6 +337,8 @@ for (const [id, , ut, x, y] of BREADS) {
   const s1 = 7;   // ~630 px across when it reaches the camera
   scene.animations.push({ name: 'throw' + id.slice(-1), fps: 60, duration: T, loop: 'oneShot', tracks: [
     track(ut, 'rotation', k(SWING[ut])),
+    // she throws her whole body into it
+    track('herG', 'rotation', k([[0, 0], [8, ut === 'handR' ? 7 : -7, 'ease-out'], [18, ut === 'handR' ? -5 : 5, 'ease-in'], [38, 0, 'ease-in-out'], [T, 0]])),
     track(id, 'opacity', k([[0, 0], [10, 0], [12, 1], [50, 1], [55, 0], [T, 0]])),
     track(id, 'x', k([[0, x], [12, x], [50, 512, 'ease-in'], [T, 512]])),
     track(id, 'y', k([[0, y], [12, y], [24, y - 50, 'ease-out'], [50, 400, 'ease-in'], [T, 400]])),

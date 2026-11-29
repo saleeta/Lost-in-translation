@@ -72,7 +72,7 @@
     return svg;
   }
 
-  function start(modal, onExit, {fusion=false}={}){
+  function start(modal, onExit, {fusion=false, controls=modal}={}){
     const rounds = fusion ? [animals[1], animals[0], ...animals.slice(2)] : animals;
     modal.classList.add('animal-modal');
     modal.classList.toggle('animal-fusion',fusion);
@@ -103,12 +103,15 @@
         </form>
       </div>`);
 
+    window.Dialogue?.clear();
     const pick = key=>modal.querySelector(`[data-${key}]`);
     const progress = pick('progress'), image = pick('animal'), prompt = pick('prompt');
     const status = pick('status'), mic = pick('mic'), send = pick('send');
     const reject = pick('reject'), art = pick('art'), caption = pick('caption');
     const hybrid = pick('hybrid'), mixCaption = pick('fusion-caption'), skip = pick('skip');
     const form = modal.querySelector('form'), input = form.elements.guess;
+    prompt.hidden = true;
+    if(controls!==modal) controls.replaceChildren(status, form);
     const available = Listen.supported() && Voice.canListen();
     let index = 0, active = true, busy = false, auto = false, asking = false;
     let recording = null, arming = false, voiceTurn = 0;
@@ -124,6 +127,8 @@
 
     function say(text){
       prompt.textContent = text;
+      window.Dialogue?.log('krueger', text);
+      window.Dialogue?.speaker('krueger');
       return Voice.enabled() ? Voice.speak(text,'krueger').catch(()=>{}) : Promise.resolve();
     }
 
@@ -231,17 +236,11 @@
       if(!active || busy || asking || recording || arming || !available || !auto) return;
       const turn = ++voiceTurn;
       arming = true;
-      status.textContent = 'Getting the microphone ready…';
       sync();
       window.dispatchEvent(new CustomEvent('sprachwelt-mic',{detail:true}));
       try {
         const session = await Listen.turn({
           gradium:Voice.mode()==='gradium',
-          onState(state){
-            if(!active || turn!==voiceTurn) return;
-            const labels = {listening:fusion ? 'Listening… give one guess in German.' : 'Listening… say the animal in German.',speech:'Hearing you…',done:'Checking what you said…'};
-            if(labels[state]) status.textContent = labels[state];
-          },
         });
         if(!active || turn!==voiceTurn){ session.cancel(); return; }
         arming = false;
@@ -299,12 +298,14 @@
       const answer = await identify(heard,wav,fusion).catch(()=>null);
       if(!active) return;
       const target = rounds[index];
+      if(heard) window.Dialogue?.log('you', heard, undefined, {feedback:answer?.name===target.name
+        ? {type:'correct'} : {type:'minor', reason:answer ? 'Try the original shadow again.' : 'Give one guess in German.'}});
       if(answer?.name===target.name){
         cue('correct');
         clearDrawing();
         image.classList.add('revealed');
         image.alt = target.name;
-        status.textContent = 'Correct!';
+        status.textContent = '';
         await Promise.all([say(`Richtig! Das ist ${target.article} ${target.name}.`), delay(1250)]);
         if(!active) return;
         index++;
@@ -313,12 +314,11 @@
         await showRound();
         return;
       }
+      if(heard || answer) window.GameHealth?.practiceMistake('wrong', 'Wrong animal');
       if(answer && fusion){
-        cue('incorrect');
         await showFusion(target,answer);
         if(active) status.textContent = 'Try the same silhouette again.';
       } else if(answer){
-        cue('incorrect');
         drawWrong(answer);
         status.textContent = 'Try the same silhouette again.';
         await say('Nein, versuch es noch einmal.');
@@ -339,13 +339,13 @@
       clearDrawing();
       stopListening();
       cue('complete');
-      setHTML(modal,html`<p class="animal-level">Deutsch · A0</p>
-        <h1>Gut gemacht!</h1><p>Du hast alle ${rounds.length} Tiere erkannt.</p>
+      setHTML(controls,html`<p class="animal-status">You identified all ${rounds.length} animals.</p>
         <div class="row"><button type="button" class="primary" data-replay>Play again</button><button type="button" data-exit>Lessons</button></div>`);
-      pick('replay').onclick = ()=>{ cue('select'); active=false; start(modal,onExit,{fusion}); };
-      pick('exit').onclick = leave;
-      pick('replay').focus();
-      if(Voice.enabled()) void Voice.speak('Gut gemacht!','krueger').catch(()=>{});
+      const replay = controls.querySelector('[data-replay]');
+      replay.onclick = ()=>{ cue('select'); active=false; window.GameHealth?.resetPractice(); start(modal,onExit,{fusion,controls}); };
+      controls.querySelector('[data-exit]').onclick = leave;
+      replay.focus();
+      void say('Gut gemacht!');
     }
 
     mic.onclick = ()=>{

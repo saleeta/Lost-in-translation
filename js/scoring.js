@@ -25,7 +25,7 @@
   const SKILLS = ['grammar','listening','speaking','vocab'];
   const MAX_HP = 100;
   const MAX_MISTAKES = 3;
-  const COST = {silly:20, smalltalk:20, waiting:10, wrong:25, grammar:34};
+  const COST = {silly:20, smalltalk:20, waiting:10, umm:20, wrong:25, grammar:34};
   const MAX_HINTS = 2;
   const HINT_COST = 3;
 
@@ -56,6 +56,7 @@
   function mistakeKind(step, pointId, kind){
     if(kind === 'small_talk' || kind === 'smalltalk' || kind === 'smallTalk') return 'smalltalk';
     if(kind === 'waiting') return 'waiting';
+    if(kind === 'umm') return 'umm';
     if(kind === 'deviation' || kind === 'silly') return 'silly';
     if((step.skills||[]).includes('grammar') && (pointId || step.point)) return 'grammar';
     return 'wrong';

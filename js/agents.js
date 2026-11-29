@@ -230,7 +230,12 @@
   // put the language and the translation under the learner's latest line in the transcript
   function annotate(u, selector='.chat-line.you'){
     if(!u) return;
-    const lines = document.querySelectorAll('#chatlog ' + selector); const line = lines[lines.length - 1];
+    const line = typeof selector==='string' ? [...document.querySelectorAll('#chatlog ' + selector)].at(-1) : selector;
+    if(line?.dataset.who && window.Dialogue){
+      const english = u.language==='en' ? u.heard : u.english;
+      if(english) line.dataset.english = english;
+      return;
+    }
     if(!line || line.querySelector('.tr')) return;
     const span = line.querySelector('span');
     if(span && u.heard) span.textContent = u.heard;                       // exactly what was said

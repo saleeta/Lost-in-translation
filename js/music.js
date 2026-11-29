@@ -7,7 +7,7 @@
   const state = { master:null, playing:false, boss:false, fallbackBoss:false,
                   timer:null, step:0, nextT:0 };
 
-  const BASE_LEVEL = .5;
+  const BASE_LEVEL = 1;
   const TEMPO = 66;                                      // bpm
   const BEAT = 60 / TEMPO;                               // seconds per quarter note
   const BARS = 4;
@@ -37,7 +37,7 @@
     const g = c.createGain(), filter = c.createBiquadFilter();
     filter.type = 'lowpass'; filter.frequency.value = 850;
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(.045, when + dur*.4);
+    g.gain.exponentialRampToValueAtTime(.1, when + dur*.4);
     g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     chord.forEach(note=>{
       [ -6, 6 ].forEach(det=>{
@@ -71,10 +71,10 @@
   function scheduleBar(barIdx, at){
     const s = SONG[barIdx];
     pad(at, s.pad, BEAT*4);
-    pluck(at, s.bass, .05);
+    pluck(at, s.bass, .13);
     s.mel.forEach((n,i)=>{
       const t = at + i*BEAT;
-      pluck(t, n, .09, Math.random() < .5);
+      pluck(t, n, .2, Math.random() < .5);
       if(Math.random() < .18) pluck(t + BEAT*.5, n + 12, .04, false);   // occasional sparkle
     });
   }

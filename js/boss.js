@@ -85,7 +85,7 @@
   /* ---------- fight music (assets/audio/boss-theme.mp3) ----------
      Talking is the point of the game, so the music stays in the background:
      a low base level, lower while a character speaks, almost silent while the learner records. */
-  const LEVEL = {base:.30, talk:.12, mic:.05};   // clearly audible, dialogue always on top
+  const LEVEL = {base:.75, talk:.4, mic:.08};   // clearly audible, dialogue always on top
   const music = {
     src: 'assets/audio/boss-theme.mp3', el: null, routed:false, talking:false, mic:false, fadeId:0,
     target(){ return this.routed ? LEVEL.base : (window.Voice?.isMuted() ? 0 : this.mic ? LEVEL.mic : this.talking ? LEVEL.talk : LEVEL.base); },

@@ -28,7 +28,7 @@
 
   function systemInstruction(){
     const L = window.LESSON_DE_A2_BAKERY, cast = window.Cast;
-    const note = L?.quests?.[0]?.steps?.[0]?.note?.text || '';
+    const note = L?.note?.text || '';
     const k = cast?.cast?.krueger || {};
     return [
       `You are Frau Krüger, the owner of "${cast?.world?.place || 'Bäckerei Krüger'}". You are a real baker standing behind your counter at 7 in the morning.`,
@@ -44,6 +44,8 @@
       `- If the customer asks for something no bakery would ever have (an elephant, a car, a pizza, eggs, a phone…), call reject_item and answer with ONE short, sarcastic, slightly angry sentence. Each time you get a bit angrier.`,
       `- When your mood changes, call set_emotion (neutral, happy, amused, confused, annoyed, grumpy, angry, furious, surprised, sorry, thinking).`,
       `- When the customer makes a clear grammar mistake, call note_grammar_mistake, and hint the correct form in character (e.g. "Einen Kaffee, meinen Sie wohl.").`,
+      `SARCASM STYLE: every sarcastic remark is quirky, playful and safe to say to a 5-year-old: silly bakery pictures instead of put-downs (the bread is crying, the pretzel is grumpy, the oven says no, the rolls are hungry, the toast can do it better, the coffee is already cold). Never insult the learner, nothing scary or adult. Never reuse a joke or image you already used in 'history': each remark must be new and different. `,
+      `SARCASM EVERYWHERE: every reply has a dry, teasing, witty twist, also when the customer is right ("Oh! Richtig. Überraschung!") or simply orders. Never just "Gut." or "Ja."`,
       `IMPATIENCE: you are busy, there is a queue, you want this sale done fast. Push to finish ("Und? Was noch?", "Schnell, bitte."). Small talk (how are you, weather, your family, your day) annoys you: cut it short, sarcastic, and ask for the order.`,
       `- Whenever your reply is negative, sarcastic, impatient or a refusal for any other reason (small talk, English, nonsense, rudeness, dawdling), call lose_patience with the reason. The customer loses health for it, so be honest but fair.`,
       `- When everything on Jonas' note has been served, call list_complete, tell the total and say goodbye.`,
@@ -103,6 +105,11 @@
     }
     // the shared transcript overlay (#chatlog), one line per turn, updated as she/you speak
     mirrorChat(who, full){
+      if(window.Dialogue){
+        const row = Dialogue.stream(who==='you' ? 'you' : 'krueger', 'live-' + who + ':' + this.turnId, full);
+        if(who==='you') this.learnerRow = row;
+        return;
+      }
       const log = $('#chatlog'); if(!log) return;
       const key = who + ':' + this.turnId;
       let line = log.querySelector(`[data-live="${key}"]`);
@@ -111,6 +118,9 @@
       line.querySelector('span').textContent = full;
       while(log.children.length > 60) log.firstChild.remove();
       log.scrollTop = log.scrollHeight;
+    }
+    finishCaption(){
+      if(this.lastWho==='you' || this.lastWho==='her') window.Dialogue?.finish('live-' + this.lastWho + ':' + this.turnId);
     }
     status(t){ const s = $('#liveStatus'); if(s) s.textContent = t; }
     renderList(){
@@ -137,6 +147,7 @@
       }}));
       this.ws.onmessage = async ev => { const txt = typeof ev.data === 'string' ? ev.data : await ev.data.text(); this.onMessage(JSON.parse(txt)); };
       this.ws.onclose = ev => {
+        this.finishCaption();
         this.stopMic(); this.flush(); this.state = 'idle';
         // Google sometimes answers 1011 "service unavailable" for a moment: retry once automatically
         if(ev.code === 1011 && !this.retried){ this.retried = true; this.status('Gemini busy, retrying…'); setTimeout(()=>this.start(), 1200); return; }
@@ -146,7 +157,7 @@
       this.ws.onerror = () => this.status('Connection error.');
       this.renderList(); this.toggleUI(true);
     }
-    stop(){ try{ this.ws?.close(1000); }catch(e){} this.stopMic(); this.flush(); }
+    stop(){ this.finishCaption(); try{ this.ws?.close(1000); }catch(e){} this.stopMic(); this.flush(); }
 
     async onMessage(m){
       if(m.setupComplete){
@@ -161,18 +172,24 @@
         for(const p of sc.modelTurn?.parts || []){
           if(p.inlineData?.data && /audio/.test(p.inlineData.mimeType || 'audio')) this.play(p.inlineData.data);
         }
-        if(sc.inputTranscription?.text){ if(this.lastWho !== 'you'){ this.turnId = (this.turnId||0)+1; this.lastWho = 'you'; this.youText = ''; } this.youText = (this.youText||'') + sc.inputTranscription.text; this.log('you', sc.inputTranscription.text); }
+        if(sc.inputTranscription?.text){
+          if(this.lastWho !== 'you'){ this.finishCaption(); this.turnId = (this.turnId||0)+1; this.lastWho = 'you'; this.youText = ''; }
+          this.youText = (this.youText||'') + sc.inputTranscription.text;
+          this.log('you', sc.inputTranscription.text);
+        }
         if(sc.outputTranscription?.text){
           if(this.lastWho !== 'her'){
+            this.finishCaption();
             // the learner's turn just ended: understand it (language + translation) for the transcript
             const yours = (this.youText || '').trim(); this.youText = '';
-            if(yours && window.Agents?.understand) Agents.understand({heard: yours}).then(u=>u && Agents.annotate(u, '.chat-line.live.you'));
+            const row = this.learnerRow;
+            if(yours && row && window.Agents?.understand) Agents.understand({heard: yours}).then(u=>u && Agents.annotate(u, row));
             this.turnId = (this.turnId||0)+1; this.lastWho = 'her'; this.herText = '';
           }
           this.herText += sc.outputTranscription.text; this.log('her', sc.outputTranscription.text);
           this.krueger?.rig?.say(this.herText.trim(), '', 4000);
         }
-        if(sc.turnComplete){ this.lastWho = 'her-done'; }
+        if(sc.turnComplete){ this.finishCaption(); this.lastWho = 'her-done'; }
       }
       if(m.toolCall){
         const responses = [];
@@ -197,7 +214,9 @@
       }
       if(name === 'lose_patience'){
         const r = a.reason === 'small_talk' ? 'small_talk' : a.reason === 'dawdling' ? 'waiting' : 'silly';
-        const charged = window.GameHealth?.negative(r, a.why_english || {small_talk:'no time for chit-chat', english:'speak German', rude:'rude', dawdling:'you kept her waiting'}[a.reason] || 'she is annoyed');
+        const reason = a.why_english || {small_talk:'Keep the conversation on the order.', english:'Try saying that in German.', rude:'Try a more polite request.', dawdling:'Take a breath and try a short answer.'}[a.reason] || 'Try a request that fits the bakery.';
+        const charged = window.GameHealth?.negative(r, reason);
+        if(charged) window.Dialogue?.feedback(this.learnerRow, {type:r==='silly'?'major':'minor', reason});
         return {ok:true, charged: !!charged};
       }
       if(name === 'serve_item'){
@@ -221,11 +240,13 @@
         sc?.express?.('krueger', 'annoyed');
         window.GameHealth?.negative('silly', `${a.item}? Not in a bakery.`);
         window.Game?.addXp?.(-REJECT_PENALTY, `${a.item}? Not in a bakery.`);
+        window.Dialogue?.feedback(this.learnerRow, {type:'major', reason:'Ask for something the bakery sells.'});
         (window.RejectBubble ? RejectBubble.show(a.item, a.item_english, a.emoji) : this.rejectBubble(a.item, a.item_english));
         return {ok:true, your_patience: this.patience};
       }
       if(name === 'note_grammar_mistake'){
         window.GameHealth?.negative('grammar', 'grammar');
+        window.Dialogue?.feedback(this.learnerRow, {type:'major', reason:a.explanation_english || 'Check the grammar in this phrase.', correction:a.correction});
         const box = $('#liveReview'); if(box){ const li = document.createElement('li'); li.textContent = `„${a.mistake}“ → „${a.correction}“${a.explanation_english ? ' — ' + a.explanation_english : ''}`; box.append(li); box.parentElement.hidden = false; }
         return {ok:true};
       }
@@ -298,7 +319,7 @@
       const at = Math.max(this.outCtx.currentTime + 0.02, this.nextAt);
       src.start(at); this.nextAt = at + buf.duration;
       this.playing.add(src);
-      if(this.playing.size === 1){ this.krueger?.rig?.talk(0); window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:true})); }
+      if(this.playing.size === 1){ window.Dialogue?.speaker('krueger'); this.krueger?.rig?.talk(0); window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:true})); }
       src.onended = () => { src.disconnect(); if(this.playing.delete(src) && !this.playing.size){ this.krueger?.rig?.stopTalk(); window.dispatchEvent(new CustomEvent('sprachwelt-speaking', {detail:false})); } };
     }
     flush(){

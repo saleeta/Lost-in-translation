@@ -1,7 +1,7 @@
 /* Shared mix for game cues, sound effects and music. Dialogue stays above the mix. */
 (function(){
   const levels = {
-    music: { normal: 1, speech: .3, mic: .05 },
+    music: { normal: 1, speech: .5, mic: .08 },   // music stays audible under dialogue
     cue: { normal: .7, speech: .22, mic: 0 },
     impact: { normal: .65, speech: .32, mic: .08 },
     ambience: { normal: .65, speech: .2, mic: .05 },

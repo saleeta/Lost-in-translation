@@ -46,8 +46,13 @@
   const sentences = t => t.split(/(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean);
   const wait = ms => new Promise(r=>setTimeout(r, ms));
   // the chat transcript below the stage: every spoken line, capped and auto-scrolled
-  function logChat(who, text, name){
+  function logChat(who, text, name, opts={}){
     const log = document.getElementById('chatlog'); if(!log) return;
+    if(window.Dialogue){   // the shared conversation box (js/dialogue.js)
+      const row = Dialogue.log(who, text, name, opts);
+      if(who==='you' && window.Agents?.pendingUnderstanding){ const u = window.Agents.pendingUnderstanding; window.Agents.pendingUnderstanding = null; window.Agents.annotate(u, row); }
+      return;
+    }
     const line = document.createElement('div');
     line.className = 'chat-line' + (who==='you' ? ' you' : '');
     const b = document.createElement('b'); b.textContent = who==='you' ? 'Du' : (name || who);
@@ -291,7 +296,8 @@
         ch.rig.expr(expr); ch.expr = expr;
         const E = EXPRESSIONS[expr];
         if(E?.hold) ch.back = setTimeout(()=>{
-          state.queue = state.queue.then(()=>{ if(ch.expr===expr && !ch.boss){ ch.rig.expr('neutral'); ch.expr='neutral'; } }).catch(()=>{});
+          // after a reaction she settles back into her current mood (annoyed/grumpy after mistakes), not neutral
+          state.queue = state.queue.then(()=>{ if(ch.expr===expr && !ch.boss){ const mood = ch.wrongs > 0 ? PATIENCE[Math.min(ch.wrongs, PATIENCE.length) - 1] : 'neutral'; ch.rig.expr(mood); ch.expr = mood; } }).catch(()=>{});
         }, E.hold);
         return;
       }
@@ -319,14 +325,17 @@
       const ch = state.cast[who]; if(!ch || ch.on===enter) return;
       ch.on = enter;
       ch.el.classList.toggle('off', !enter);
-      if(enter) ch.rig.react('wave');
-      await wait(650);
+      if(enter && !ch.cfg.memory) ch.rig.react('wave');
+      await wait(ch.cfg.memory ? 280 : 650);
     }
     function speakLine(line){
       const text = line.text;
       const ms = Math.max(1200, text.length*55);
       const ch = state.cast[line.speaker];
-      logChat(line.speaker, line.hideText ? '🔊 · · ·' : text, ch?.cfg.name);
+      logChat(line.speaker, line.hideText ? 'Listen to this line' : (line.caption || text), ch?.cfg.name, {
+        hidden:!!line.hideText,
+        feedback:line.feedback || (line.result==='correct' ? {type:'correct'} : undefined),
+      });
       Object.values(state.cast).forEach(c=>{ if(c!==ch) c.rig.hush(); });   // only the current speaker has a bubble
       if(dialogue){
         dialogue.querySelector('strong').textContent = ch?.cfg.name || 'You';
@@ -339,6 +348,7 @@
       // In the boss arena Krüger speaks with the boss delivery.
       const mood = line.mood || (state.arena && line.speaker==='krueger' ? 'boss' : '');
       if(cfg.voice && ch && line.speaker!=='you' && cfg.voice.enabled(line.speaker)){
+        window.Dialogue?.speaker(line.speaker);
         return cfg.voice.speak(text, line.speaker, {mood, onstart:()=>ch.rig.talk(0), onend:()=>ch.rig.stopTalk()})
           .catch(()=>{ ch.rig.talk(ms); return wait(ms); });
       }
@@ -359,7 +369,12 @@
     // The game sets the level (setPatience = mistakes since the last boss); right answers make her smile but don't reset it.
     const PATIENCE = ['annoyed','grumpy','angry'];
     function escalate(line, d){
-      if(line.speaker!=='you' || !line.result) return;
+      // her own plain lines carry the mood she is in (annoyed → grumpy → angry), instead of snapping back to neutral
+      if(line.speaker!=='you'){
+        d.expr.forEach(e=>{ const ch = state.cast[e.who]; if(ch && e.src==='rule' && e.expr==='neutral' && ch.wrongs > 0) e.expr = PATIENCE[Math.min(ch.wrongs, PATIENCE.length) - 1]; });
+        return;
+      }
+      if(!line.result) return;
       d.expr.forEach(e=>{
         const ch = state.cast[e.who]; if(!ch || e.src!=='rule') return;
         if(line.result==='wrong' && e.expr==='confused' && ch.wrongs > 0){
@@ -396,6 +411,8 @@
       }
       cfg.onLayout?.(line, layout.filter(Boolean));
       await talking;
+      const speaker = state.cast[line.speaker];
+      if(speaker?.cfg.memory && !speaker.heldOnStage) await castMove(line.speaker, false);
       // 5. listeners react after hearing the line
       for(const e of d.expr.filter(e=>e.who!==line.speaker)) await setExpr(e.who,e.expr);
       // 6. departures last
@@ -412,8 +429,16 @@
       decide, ready, stageManager: sm,
       // direct controls for the game layer (queued, so they never cut into a running line)
       express(who, expr){ return state.queue = state.queue.then(()=>setExpr(who, expr)).catch(()=>{}); },
-      enter(who){ return state.queue = state.queue.then(()=>castMove(who, true)).catch(()=>{}); },
-      leave(who){ return state.queue = state.queue.then(()=>castMove(who, false)).catch(()=>{}); },
+      enter(who){ return state.queue = state.queue.then(()=>{
+        const ch = state.cast[who];
+        if(ch?.cfg.memory) ch.heldOnStage = true;
+        return castMove(who, true);
+      }).catch(()=>{}); },
+      leave(who){ return state.queue = state.queue.then(()=>{
+        const ch = state.cast[who];
+        if(ch?.cfg.memory) ch.heldOnStage = false;
+        return castMove(who, false);
+      }).catch(()=>{}); },
       removeItem(id){ return state.queue = state.queue.then(()=>sm.remove(id,{why:'request finished'})).catch(()=>{}); },
       // boss arena: everything on the counter slides away and other cast stay off stage
       arena(on){ return state.queue = state.queue.then(async ()=>{ if(state.arena===on) return; state.arena = on;
@@ -430,8 +455,9 @@
             // she boils over (angry: flush, 💢, steam, shaking) … then the power-up flash covers the swap
             ch.rig.expr('angry'); ch.expr = 'angry';
             await wait(1100);
+            // the boss form starts in exactly her pose and spot, so the swap is invisible; then she rises into the centre
             const powerUp = RiveActors.bossMorph(true);
-            await wait(250);
+            await wait(90);
             ch.el.classList.add('boss-hidden');
             await powerUp;
           } else {

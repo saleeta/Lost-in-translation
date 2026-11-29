@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>if(location.protocol==='file:')location.replace('http://127.0.0.1:8642/game.html');</script>
-<title>Sprachwelt</title>
+<title>Lost in Translation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800;9..144,900&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -77,24 +77,6 @@
   .dir-char.boss-hidden{opacity:0;transition:opacity .2s}
   .rive-boss{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .15s}
   .rive-boss.show{opacity:1;visibility:visible}
-  /* getting hurt in the boss fight (js/boss-fx.js): red throbbing edges → blurred edges → blur to black at K.O. */
-  #screenDamage{position:fixed;inset:0;pointer-events:none;z-index:46}
-  #screenDamage>div{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
-  #screenDamage .dmg-throb{background:radial-gradient(ellipse at center,transparent 58%,#b0101a55 82%,#7a0008aa 100%)}
-  #screenDamage .dmg-blur{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
-    -webkit-mask-image:radial-gradient(ellipse at center,transparent 52%,#000 88%);mask-image:radial-gradient(ellipse at center,transparent 52%,#000 88%);transition:opacity 1.5s ease,backdrop-filter 1.5s ease}
-  #screenDamage .dmg-black{background:#000;transition:opacity .5s ease}
-  #screenDamage[data-level="1"] .dmg-throb{opacity:.55;animation:throb 1.6s ease-in-out infinite}
-  #screenDamage[data-level="2"] .dmg-throb{opacity:.8;animation:throb 1.15s ease-in-out infinite}
-  #screenDamage[data-level="2"] .dmg-blur{opacity:1}
-  #screenDamage[data-level="3"] .dmg-throb{opacity:1;animation:throb .8s ease-in-out infinite}
-  #screenDamage[data-level="3"] .dmg-blur{opacity:1;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
-    -webkit-mask-image:radial-gradient(ellipse at center,transparent 12%,#000 60%);mask-image:radial-gradient(ellipse at center,transparent 12%,#000 60%)}
-  #screenDamage[data-level="3"] .dmg-black{opacity:1;transition:opacity 1.8s ease 1.2s}   /* the blur closes in first, then black */
-  #screenDamage.hit .dmg-throb{animation:throbhit .5s ease-out, throb 1.2s ease-in-out .5s infinite}
-  @keyframes throb{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(.97);filter:brightness(1.35)}}
-  @keyframes throbhit{0%{opacity:1;transform:scale(.92);filter:brightness(1.8)}100%{transform:scale(1);filter:brightness(1)}}
-  @media (prefers-reduced-motion:reduce){#screenDamage .dmg-throb{animation:none!important}}
   .standing .dir-name{top:100%;bottom:auto;font-size:clamp(10px,1.3vw,13px)}
   .standing-layout .dir-fg{transition:opacity .32s;filter:drop-shadow(0 5px 3px #58341635)}
   .standing-layout.dir-arena .dir-fg{opacity:0}
@@ -199,9 +181,6 @@
   .chat-line b{flex:none;color:var(--accent);font-weight:900}
   .chat-line.you b{color:var(--good)}
   .chat-line span{color:var(--ink);font-weight:600}
-  /* Jonas: a memory leaning in from the edge of the screen */
-  .dir-char.memory{opacity:.9;filter:sepia(.25) saturate(.85) drop-shadow(0 6px 14px #0005)}
-  .dir-char.memory .dir-holder{transform:rotate(-8deg) translateX(-6%)}
   /* knocked out */
   .ko{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;background:radial-gradient(circle,#5a0b0bee,#100202f8);animation:tcin .35s}
   .ko-big{font:900 clamp(90px,18vw,220px)/1 Fraunces,serif;color:#ffe14d;-webkit-text-stroke:6px #c41616;paint-order:stroke;text-shadow:10px 10px 0 #000;animation:koslam .7s cubic-bezier(.3,1.6,.5,1)}
@@ -495,13 +474,698 @@
   .prep-answers{display:flex;gap:10px;flex-wrap:wrap}
   .prep-btn{padding:10px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel-2);font-weight:900}
   .prep-btn:hover{border-color:var(--accent)}
+  /* ---------- voice first: answer Frau Krüger by speaking ----------
+     The live chat is the main element: centred, the newest line big. Below it only the mic (written answer
+     controls stay in the page for voice matching but are hidden; her question is not repeated). */
+  .written-answer{display:none!important}
+  .bottom-overlay{left:50%;right:auto;transform:translateX(-50%);width:min(760px,calc(100vw - 380px));bottom:12px;gap:8px}
+  .bottom-overlay .lesson-dialogue{display:none}
+  .chat-overlay{max-height:none;overflow:visible;display:flex;flex-direction:column;justify-content:flex-end}
+  body:not(.show-chat) .chatlog .chat-line:nth-last-child(n+3){display:none}   /* the last two lines; older ones are in the 💬 transcript */
+  body:not(.show-chat) .chatlog .chat-line:nth-last-child(2){opacity:.6}
+  .chatlog, body:not(.show-chat) .chatlog{display:flex;flex-direction:column;gap:5px;max-height:none;overflow:visible;-webkit-mask-image:none;mask-image:none}
+  .show-chat .chatlog{max-height:45vh;overflow:auto}   /* 💬 still opens the full scrollable transcript */
+  .chat-line{font:700 15px/1.35 Nunito,sans-serif;padding:5px 13px;opacity:.8;flex-wrap:wrap;align-items:baseline}
+  .chat-line .live-tr, .chat-line .tr{flex-basis:100%}
+  .chat-line:last-child{font:800 clamp(19px,1.9vw,24px)/1.32 Nunito,sans-serif;padding:9px 16px;opacity:1;border-radius:14px;max-width:100%;box-shadow:0 6px 18px #0006}
+  .chat-line:last-child .live-tr{font-size:15px}
+  .bottom-overlay .panel{padding:8px 12px;max-height:20vh;border-top-width:3px}
+  .bottom-overlay .panel .ask, .bottom-overlay .panel .hint-en, .bottom-overlay .panel .meta{display:none}
+  .bottom-overlay .panel .prompt:not(.hint-en){font-size:13px;margin:0 0 4px;color:#7a5a3e}
+  .bottom-overlay .gapline{font:800 18px/1.35 Nunito,sans-serif;margin:2px 0 4px}
+  .bottom-overlay .talk{margin-top:4px;gap:12px;padding:8px 12px;border-width:2px}
+  .bottom-overlay .talk .mic{width:60px;height:60px;font-size:27px;flex:none}
+  .bottom-overlay .talk .talk-state{font-size:16px}
+  .bottom-overlay .talk .speakrow{flex:1}
+  .bottom-overlay .talk .speakrow input{font-size:14px;padding:7px 11px;min-width:160px}
+  @media (max-width:980px){.bottom-overlay{width:calc(100vw - 24px)}}
+  /* live translation (js/translate.js) */
+  /* the translate switch sits right above the live chat */
+  .translate-toggle{align-self:flex-end;pointer-events:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;
+    font:800 14px Nunito,sans-serif;color:#fff7e8;background:#2b1a0edd;border:2px solid #ffffff44;box-shadow:0 2px 8px #0005;cursor:pointer}
+  .translate-toggle b{display:inline-block;min-width:2.2em;padding:1px 8px;border-radius:999px;background:#ffffff26;font-weight:900}
+  .translate-toggle[aria-pressed="true"]{background:#2f6f5ddd;border-color:#bff0dd88}
+  .translate-toggle[aria-pressed="true"] b{background:#bff0dd;color:#1d4a3d}
+  .translate-toggle.unavailable b{background:#e0574a;color:#fff}
+  .translate-toggle:focus-visible{outline:3px solid #ffc27a;outline-offset:2px}
+  body:not(.translate-on) .live-tr{display:none}
+  .live-tr{display:block;margin-top:3px;font:700 13.5px/1.3 Nunito,sans-serif;color:#f3e6cf}
+  .live-tr .tr-label{font:900 10px Nunito;letter-spacing:.06em;text-transform:uppercase;background:#ffffff2e;border-radius:5px;padding:1px 5px;margin-right:6px;vertical-align:1px}
+  .live-tr.wrong .tr-label{background:#e0574a;color:#fff}
+  .live-tr .tr-literal{font-style:italic}
+  .live-tr .tr-fix{display:block;color:#bff0dd;margin-top:1px}
+  .lesson-dialogue .live-tr{flex-basis:100%;color:#7a5a3e;font-size:15px}
+  .lesson-dialogue .live-tr .tr-label{background:#ead6b8;color:#5a3a22}
+  .lesson-dialogue .live-tr .tr-fix{color:#2f6f5d}
+  /* live caption: the learner's words appear while they speak */
+  .chat-line.live-caption{background:#2f6f5daa;border:2px dashed #bff0dd99;opacity:1!important}
+  .chat-line.live-caption span::after{content:'▍';margin-left:2px;animation:capblink 1s steps(2) infinite;color:#bff0dd}
+  @keyframes capblink{50%{opacity:0}}
+  /* ===================== GAME SKIN (design pass) =====================
+     One look for everything around the scene: a framed stage, a chunky wooden HUD, RPG speech boxes,
+     a glowing mic action bar and 3D game buttons. */
+  :root{--wood-d:#2a1a0e;--wood-m:#5a3a22;--wood-l:#8a5a34;--brass:#d9a35a;--cream:#fff4df;--cream-2:#f4ddb2;--leaf:#2f6f5d}
+  /* 1) the stage is a framed game window, not a page with gutters */
+  body{background:radial-gradient(ellipse at 50% 45%,#5b3a22 0%,#2e1c10 60%,#160d07 100%)!important}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.08;
+    background:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 120px),repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 7px)}
+  #stage.dir-stage{border:6px solid var(--wood-m)!important;border-radius:20px!important;
+    box-shadow:0 0 0 3px var(--brass),0 0 0 7px var(--wood-d),0 24px 70px #000c,inset 0 0 70px #2a1a0e66!important}
+  /* 2) HUD: dark wood with a brass rim; health with a heart and three mistake pips; XP as a coin */
+  .hud-overlay{background:linear-gradient(#3d2818,#24160c)!important;border:2px solid var(--brass)!important;border-radius:16px!important;
+    box-shadow:inset 0 1px 0 #ffffff22,0 6px 0 #120a05,0 12px 26px #0008!important}
+  .health-meter{width:clamp(130px,16vw,190px)!important}
+  .health-caption{font:900 12px Nunito,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3d0b0}
+  .health-value{display:inline-flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0}
+  .health-value .hp-num{color:#ffb3a6;font-size:13px}
+  .health-value .pips{display:inline-flex;gap:4px}
+  .health-value .pip{width:11px;height:11px;border-radius:50%;background:#ffd98a;box-shadow:inset 0 -2px 0 #c98a2a,0 0 0 1.5px #120a05}
+  .health-value .pip.used{background:#4a3424;box-shadow:inset 0 2px 2px #0008,0 0 0 1.5px #120a05;position:relative}
+  .health-value .pip.used::after{content:"✕";position:absolute;inset:-3px 0 0;text-align:center;font:900 10px Nunito;color:#ff7b6b}
+  .health-track{height:14px!important;border-radius:8px!important;border:2px solid #120a05!important;background:#160d07!important;box-shadow:0 0 0 1.5px var(--brass)}
+  .health-fill{background:linear-gradient(#ff9b86,#e2533f)!important;box-shadow:inset 0 3px 0 #ffffff55!important;border-radius:6px}
+  .health-track::after{display:none}
+  .hud-overlay .xp{display:inline-flex;align-items:center;gap:4px;padding:3px 10px 3px 6px;border-radius:999px;background:#120a05;border:1.5px solid var(--brass);font-size:15px}
+  .hud-overlay .xp::before{content:"";width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#f2b638 55%,#b97a12);box-shadow:0 0 0 1.5px #7a4c08}
+  .hud-overlay .curquest small{color:var(--brass)!important;letter-spacing:.12em}
+  .hud-overlay .tools button{background:linear-gradient(#5a3a22,#3a2414)!important;border:1.5px solid var(--brass)!important;border-radius:10px!important;box-shadow:0 3px 0 #120a05}
+  /* 3) game buttons: one chunky style with a 3D bottom edge */
+  .side-overlay .tool-card{background:none!important;border:none!important;box-shadow:none!important;padding:0!important}
+  .side-overlay .tool-card > button, .side-overlay details.tool-card > summary{
+    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:10px 14px;cursor:pointer;list-style:none;
+    font:900 15px Nunito,sans-serif;color:var(--ink-dark);background:linear-gradient(var(--cream),var(--cream-2));
+    border:3px solid var(--wood-m)!important;border-radius:14px!important;box-shadow:0 5px 0 var(--wood-m),0 9px 16px #0006;transition:transform .08s,box-shadow .08s}
+  .side-overlay details.tool-card > summary::-webkit-details-marker{display:none}
+  .side-overlay .tool-card > button.primary{background:linear-gradient(#ffb067,#f07a2c)!important;color:#2b1806}
+  .side-overlay .tool-card > button:hover:not(:disabled), .side-overlay details.tool-card > summary:hover{filter:brightness(1.06)}
+  .side-overlay .tool-card > button:active:not(:disabled), .side-overlay details.tool-card > summary:active{transform:translateY(4px);box-shadow:0 1px 0 var(--wood-m),0 3px 8px #0006}
+  .side-overlay .tool-card > button:disabled{opacity:.55;box-shadow:0 3px 0 var(--wood-m)}
+  .side-overlay details.tool-card[open]{background:var(--cream)!important;border:3px solid var(--wood-m)!important;border-radius:14px!important;box-shadow:0 5px 0 var(--wood-m)!important}
+  .side-overlay details.tool-card[open] > summary{border:none!important;border-bottom:2px dashed #c9a57b!important;border-radius:11px 11px 0 0!important;box-shadow:none}
+  .side-overlay details.tool-card[open] > :not(summary){padding:8px 12px}
+  .side-overlay .live-status:empty{display:none}
+  .side-overlay .progress-card > summary{flex-wrap:wrap;gap:2px 8px}
+  .side-overlay #questProgress{font:800 12px Nunito,sans-serif;color:#7a5a3e;flex-basis:100%;text-align:center}
+  /* 4) speech boxes: her name on a nameplate, your lines on the right */
+  .chat-line{border-radius:14px!important;background:#24160ced!important;border:2px solid #d9a35a99;box-shadow:0 4px 0 #120a05aa,0 8px 18px #0006!important}
+  .chat-line b{flex:none;font:900 .72em Nunito,sans-serif!important;letter-spacing:.06em;text-transform:uppercase;color:#2b1806!important;
+    background:linear-gradient(#ffc27a,#f08a3c);padding:2px 8px;border-radius:6px;margin-right:8px;align-self:center}
+  .chat-line.you{align-self:flex-end;background:#1f5446ee!important;border-color:#bff0dd88}
+  .chat-line.you b{background:linear-gradient(#d6fff0,#7ed3b5)}
+  .chat-line.live-caption{border:2px dashed #bff0ddaa!important}
+  /* 5) the action bar: one glowing mic, the state beside it, typing behind the keyboard button */
+  .bottom-overlay .panel{overflow:visible!important;max-height:none!important;padding:10px 14px!important;border-radius:20px!important;
+    background:linear-gradient(var(--cream),var(--cream-2))!important;border:3px solid var(--wood-m)!important;box-shadow:0 6px 0 var(--wood-m),0 14px 30px #000a!important}
+  .bottom-overlay .talk{display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 14px!important;margin:0!important;padding:0!important;border:none!important;background:none!important}
+  .bottom-overlay .talk .mic{grid-row:1/3;width:66px!important;height:66px!important;border-radius:50%!important;font-size:28px!important;color:#fff;cursor:pointer;
+    background:radial-gradient(circle at 35% 30%,#ffb067,#e8641f 70%)!important;border:3px solid var(--wood-m)!important;box-shadow:0 5px 0 var(--wood-m),0 0 0 6px #f08a3c33!important}
+  .bottom-overlay .talk .mic.rec{background:radial-gradient(circle at 35% 30%,#ff8a7a,#d63a2c 70%)!important;animation:micring 1.4s ease-out infinite!important}
+  @keyframes micring{0%{box-shadow:0 5px 0 var(--wood-m),0 0 0 0 #ff5a4a88}100%{box-shadow:0 5px 0 var(--wood-m),0 0 0 22px #ff5a4a00}}
+  .bottom-overlay .talk .talk-state{grid-column:2;font:900 17px Nunito,sans-serif!important;color:var(--ink-dark)}
+  .bottom-overlay .talk .talk-meter{grid-column:2;height:8px!important;border-radius:999px!important;background:#e3c79b!important;box-shadow:inset 0 1px 2px #0003}
+  .bottom-overlay .talk .talk-meter i{border-radius:999px;background:linear-gradient(90deg,#f0a35a,#e8641f)!important}
+  .bottom-overlay .talk .talk-meter i.speech{background:linear-gradient(90deg,#7ed3b5,#2f8f6d)!important}
+  .bottom-overlay .talk .kb-toggle{grid-column:3;grid-row:1/3;width:42px;height:42px;padding:0;border-radius:12px;font-size:20px;cursor:pointer;
+    background:linear-gradient(var(--cream),var(--cream-2));border:2px solid var(--wood-m);box-shadow:0 3px 0 var(--wood-m);color:var(--ink-dark)}
+  .bottom-overlay .talk .speakrow{display:none!important;grid-column:1/-1}
+  .bottom-overlay .talk.typing .speakrow{display:flex!important}
+  .bottom-overlay .talk .speakrow input{border:2px solid var(--wood-m)!important;background:#fffaf0!important;color:var(--ink-dark)!important;border-radius:12px!important}
+  .bottom-overlay .talk .speakrow .primary{background:linear-gradient(#ffb067,#f07a2c)!important;border:2px solid var(--wood-m)!important;box-shadow:0 3px 0 var(--wood-m);border-radius:12px;font-weight:900}
+  .bottom-overlay .panel .note-reference, .bottom-overlay .panel .listenbar{margin:0 0 6px}
+  .bottom-overlay .panel .listenbar button{border:2px solid var(--wood-m);background:linear-gradient(var(--cream),var(--cream-2));box-shadow:0 3px 0 var(--wood-m);border-radius:10px;font-weight:900}
+  .bottom-overlay .panel .feedback.show{border-radius:12px;font-weight:800}
+  /* translate switch docked on the action bar's top edge */
+  .bottom-overlay .translate-toggle{align-self:flex-end;margin:0 18px -14px 0;position:relative;z-index:2;font-size:13px;padding:4px 12px;
+    background:linear-gradient(#3d2818,#24160c);border:2px solid var(--brass);box-shadow:0 3px 0 #120a05}
+  .bottom-overlay .translate-toggle[aria-pressed="true"]{background:linear-gradient(#2f7a66,#1f5446)}
+  /* 6) lesson menu: cards that feel like level select */
+  .lesson-card{border:3px solid #6b4426!important;background:linear-gradient(#3d2818,#2a1a0e)!important;box-shadow:0 5px 0 #120a05,0 10px 20px #0006;color:#fff4df}
+  .lesson-card:hover:not(:disabled){border-color:var(--brass)!important;transform:translateY(-3px);box-shadow:0 8px 0 #120a05,0 16px 26px #0008}
+  .lesson-card:not(.locked) .lesson-emoji{filter:drop-shadow(0 3px 0 #0006)}
+  .lesson-card.locked{opacity:1!important;background:linear-gradient(#2c1e15,#21160f)!important;border-color:#3d2a1c!important;color:#b9a28a}
+  .lesson-card.locked small{color:#a99179!important}
+  .lesson-card.locked .lesson-emoji{filter:grayscale(1) opacity(.55)}
+  /* ===================== CONVERSATION BOX (js/dialogue.js) =====================
+     One bottom-centre box for every level: a status strip (whose turn it is) and the conversation as alternating
+     turns with portrait nameplates. Newest turn big, the turn before it smaller, older turns in the 💬 transcript. */
+  .dialogue-box{position:relative;pointer-events:auto;padding:8px 14px 10px;border-radius:18px;
+    background:linear-gradient(#33210ff5,#1f130af5);border:3px solid var(--brass,#d9a35a);
+    box-shadow:inset 0 1px 0 #ffffff1f,0 6px 0 #120a05,0 14px 30px #000a}
+  .dialogue-box.in-level{margin-top:14px;width:100%}
+  .dlg-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;margin-bottom:4px}
+  .dlg-status{font:900 14px/1.2 Nunito,sans-serif;letter-spacing:.02em;color:#ffd98a}
+  .dlg-status:empty::before{content:"💬 Gespräch";color:#c9a57b;font-weight:800}
+  .dlg-status.you{color:#9ff0cf}
+  .dlg-status.npc, .dlg-status.you{animation:dlgpulse 1.4s ease-in-out infinite}
+  @keyframes dlgpulse{50%{opacity:.6}}
+  .dialogue-box .translate-toggle{margin:0!important;align-self:auto!important;flex:none;font-size:12px!important;padding:3px 10px!important;box-shadow:none!important}
+  /* the conversation: full-width rows, nameplate column + words */
+  .dialogue-box .chatlog{display:flex;flex-direction:column;gap:0;max-height:none;overflow:visible;-webkit-mask-image:none;mask-image:none;padding:0}
+  .show-chat .dialogue-box .chatlog{max-height:45vh;overflow:auto}
+  .dialogue-box .chat-line{display:grid!important;grid-template-columns:minmax(118px,max-content) 1fr;align-items:baseline;gap:2px 12px;
+    align-self:stretch!important;max-width:none!important;margin:0;padding:7px 6px!important;border-radius:10px!important;
+    background:none!important;border:none!important;box-shadow:none!important;color:#fff4df;font:700 15px/1.35 Nunito,sans-serif!important;opacity:.62}
+  .dialogue-box .chat-line + .chat-line{border-top:1px dashed #d9a35a40!important;border-radius:0!important}
+  /* only the turn before and the current turn; 💬 opens the whole conversation */
+  body:not(.show-chat) .dialogue-box .chat-line:nth-last-child(n+3){display:none!important}
+  body:not(.show-chat) .dialogue-box .chat-line:nth-last-child(2){border-top:none!important}
+  .dialogue-box .chat-line:last-child{opacity:1!important;font:800 clamp(18px,1.75vw,23px)/1.32 Nunito,sans-serif!important;padding:9px 6px!important}
+  .dialogue-box .chat-line b{display:inline-flex;align-items:center;gap:6px;justify-self:start;margin:0!important;padding:3px 10px 3px 4px;border-radius:999px;
+    font:900 12px/1 Nunito,sans-serif!important;letter-spacing:.06em;text-transform:uppercase;color:#2b1806!important;background:linear-gradient(#ffc27a,#f08a3c)!important;
+    box-shadow:0 2px 0 #7a3d12;white-space:nowrap}
+  .dialogue-box .chat-line b::before{content:attr(data-face);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff4df;font-size:14px;line-height:1}
+  .dialogue-box .chat-line span{min-width:0;color:#fff4df}
+  /* your turns: green nameplate and a soft green row, so the back-and-forth is obvious */
+  .dialogue-box .chat-line.you{background:#2f6f5d2e!important}
+  .dialogue-box .chat-line.you b{background:linear-gradient(#d6fff0,#7ed3b5)!important;box-shadow:0 2px 0 #2f6f5d;color:#103a2e!important}
+  .dialogue-box .chat-line.you span{color:#e2fff4}
+  /* the live caption: your words appear as you say them */
+  .dialogue-box .chat-line.live-caption{opacity:1!important;background:#2f6f5d55!important;border:2px dashed #9ff0cf88!important;border-radius:10px!important}
+  .dialogue-box .chat-line.live-caption span::after{content:"▍";margin-left:2px;animation:capblink 1s steps(2) infinite;color:#9ff0cf}
+  .dialogue-box .chat-line.live-caption.empty span::before{content:"sprich jetzt…";font-style:italic;color:#9ff0cfaa;font-weight:700}
+  .dialogue-box .chat-line.live-caption.settled span::after{content:"";animation:none}
+  /* translations sit under the words, in the words column */
+  .dialogue-box .chat-line .live-tr, .dialogue-box .chat-line .tr{grid-column:2;margin-top:1px;font:700 13.5px/1.3 Nunito,sans-serif!important}
+  .dialogue-box .chat-line:last-child .live-tr{font-size:15px!important}
+  /* inside a level window (animal / dog levels) the box keeps the same look */
+  .modal .dialogue-box .chat-line, .prep-root .dialogue-box .chat-line{color:#fff4df}
+  /* ===================== PAGES: title, lesson menu, one page per lesson ===================== */
+  body.page-mode #stageWrap{visibility:hidden}
+  body.page-mode .overlay{background:linear-gradient(#1a0f08d9,#120a05f2),url(assets/game/bakery-room-v2.png) center/cover no-repeat}
+  body.on-title .overlay{background:radial-gradient(ellipse at 50% 42%,#1a0f0830 0%,#1a0f08a8 55%,#0d0704f0 100%),url(assets/game/bakery-room-v2.png) center/cover no-repeat}
+  body.on-title .modal{background:none!important;border:none!important;box-shadow:none!important;max-width:min(980px,96vw);padding:0;overflow:visible}
+  .title-page{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:clamp(20px,6vh,70px) 16px}
+  .title-kicker{margin:0;font:900 clamp(12px,1.4vw,16px) Nunito,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#ffd98a;text-shadow:0 2px 6px #000c}
+  .title-logo{margin:0;font:900 clamp(64px,11vw,148px)/.95 Fraunces,serif;color:#fff4df;letter-spacing:-.01em;
+    text-shadow:0 5px 0 #8a5a34,0 9px 0 #5a3a22,0 18px 40px #000c;animation:titlein .9s cubic-bezier(.2,1.4,.4,1) both}
+  .modal .title-page .title-logo{font:900 clamp(52px,8.6vw,124px)/.98 Fraunces,serif!important;margin:0!important;color:#fff4df!important}
+  .title-logo span{color:#f5c542}
+  .title-tag{margin:4px 0 14px;max-width:34em;font:800 clamp(15px,1.7vw,20px)/1.4 Nunito,sans-serif;color:#fff1d8;text-shadow:0 2px 8px #000d}
+  .title-start{font:900 clamp(20px,2.4vw,28px) Nunito,sans-serif;color:#2b1806;padding:16px 48px;border-radius:999px;cursor:pointer;
+    background:linear-gradient(#ffc27a,#f07a2c);border:4px solid #5a3a22;box-shadow:0 8px 0 #5a3a22,0 16px 34px #000a;
+    animation:titlepulse 2.2s ease-in-out infinite;transition:transform .08s}
+  .title-start:hover{filter:brightness(1.08)}
+  .title-start:active{transform:translateY(6px);box-shadow:0 2px 0 #5a3a22,0 6px 16px #000a}
+  .title-start:focus-visible{outline:4px solid #ffd98a;outline-offset:4px}
+  .title-hint{margin:10px 0 0;font:800 14px Nunito,sans-serif;color:#e8d3b4;text-shadow:0 2px 6px #000c}
+  .title-breads{position:absolute;inset:0;pointer-events:none}
+  .title-breads .tb{position:absolute;width:clamp(70px,10vw,130px);filter:drop-shadow(0 10px 14px #000a);animation:titlebob 4s ease-in-out infinite}
+  .title-breads .tb1{left:2%;top:8%;animation-delay:-.4s}
+  .title-breads .tb2{right:4%;top:12%;animation-delay:-1.6s}
+  .title-breads .tb3{left:6%;bottom:6%;animation-delay:-2.4s;width:clamp(90px,12vw,160px)}
+  .title-breads .tb4{right:2%;bottom:10%;animation-delay:-3.1s;width:clamp(100px,13vw,170px)}
+  @keyframes titlein{from{opacity:0;transform:translateY(-30px) scale(.9)}to{opacity:1;transform:none}}
+  @keyframes titlepulse{0%,100%{box-shadow:0 8px 0 #5a3a22,0 16px 34px #000a,0 0 0 0 #f5c54266}50%{box-shadow:0 8px 0 #5a3a22,0 16px 34px #000a,0 0 0 16px #f5c54200}}
+  @keyframes titlebob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-16px) rotate(6deg)}}
+  @media (prefers-reduced-motion:reduce){.title-logo,.title-start,.title-breads .tb{animation:none}}
+  /* the lesson menu page sits on the same painted bakery, as its own page */
+  body.page-mode:not(.on-title) .modal{background:linear-gradient(#2e1d10f5,#1d120af5)!important;border:3px solid #d9a35a!important;box-shadow:0 8px 0 #120a05,0 30px 80px #000c!important}
+  /* a small lesson (animals, dog) is its own page: the bakery and its tools are not shown behind it */
+  body.is-mini #arenaViewport #stage{display:none!important}
+  body.is-mini .side-overlay, body.is-mini .bossbar, body.is-mini .shopping-strip{display:none!important}   /* bakery-only tools stay in the bakery */
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="animal-lesson.css?v=fusion">
+<style>
+/* Shared game arena and dialogue dock */
+:root {
+  --arena-ink: #261b1b;
+  --arena-wood: #3d2722;
+  --arena-brass: #c48b56;
+  --arena-paper: #f6e3bf;
+  --arena-muted: #d4b89a;
+  --arena-mint: #a0d9c2;
+  --arena-amber: #f6c781;
+  --arena-coral: #ffada2;
+}
+body { background: radial-gradient(ellipse at 50% 35%, #5b3e2d, var(--arena-ink) 77%); }
+#stageWrap {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  justify-items:center;
+  align-items:stretch;
+  gap:8px;
+  padding:10px 16px max(10px, env(safe-area-inset-bottom));
+}
+#arenaViewport {
+  grid-row:2;
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:100%;
+  min-height:0;
+  container-type:size;
+}
+#arenaViewport #stage.dir-stage, #arenaViewport #miniLesson {
+  width:min(100%, calc(100cqh * 1.4884));
+  max-height:100%;
+  max-width:none;
+  aspect-ratio:1024 / 688;
+  margin:0;
+  align-self:center;
+  border:2px solid var(--arena-brass)!important;
+  border-radius:12px!important;
+  box-shadow:0 4px 0 #191111,0 0 35px #190f0b60!important;
+}
+#arenaViewport .bossbar { position:absolute; top:5px; z-index:11; margin:0; padding:3px 10px; }
+#arenaViewport .dir-char.memory {
+  z-index:7;
+  filter:brightness(1.12) saturate(.82);
+  transition:transform .28s ease-out, opacity .22s ease-out;
+}
+#arenaViewport .dir-char.memory.off.from-left { transform:translate(-115%, -98%); }
+#arenaViewport .dir-char.memory .dir-holder { transform:rotate(52deg); }
+#arenaViewport .dir-char.memory .dir-name { display:none; }
+#arenaViewport .dir-cast:has(.dir-char.memory)::after {
+  content:"";
+  position:absolute;
+  inset:12% auto auto 0;
+  width:2.9%;
+  height:27%;
+  box-sizing:border-box;
+  border:solid #754631;
+  border-width:2px 2px 4px 0;
+  border-radius:0 5px 4px 0;
+  background:linear-gradient(90deg,#9c6745,#b58359 76%,#d4a576 76%);
+  z-index:8;
+}
+@media (prefers-reduced-motion:reduce) {
+  #arenaViewport .dir-char.memory { transition:none; }
+}
+#stageWrap .hud-overlay {
+  grid-row:1;
+  position:relative;
+  inset:auto;
+  transform:none;
+  width:min(860px,100%);
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  gap:8px;
+  padding:5px 10px;
+  border:1px solid #8d5d47!important;
+  border-radius:10px!important;
+  box-shadow:0 2px 0 #1e1414!important;
+  background:#31211f!important;
+}
+#stageWrap .hud-overlay .tools { display:flex; align-items:center; justify-self:end; }
+#stageWrap .hud-overlay .curquest { grid-column:auto; grid-row:auto; min-width:0; }
+#stageWrap .lesson-tools-toggle { display:inline-flex; justify-content:center; }
+#stageWrap .side-overlay {
+  display:none;
+  top:70px;
+  bottom:auto;
+  right:max(10px,calc((100vw - 860px) / 2));
+  z-index:23;
+  max-height:55dvh;
+}
+.show-lesson-tools #stageWrap .side-overlay { display:flex; }
+.game-dock.bottom-overlay {
+  grid-row:3;
+  position:relative;
+  inset:auto;
+  transform:none;
+  width:min(860px,100%);
+  gap:0;
+  border:1px solid var(--arena-brass);
+  border-radius:12px;
+  background:var(--arena-ink);
+  box-shadow:0 2px 0 #150e0d;
+}
+.game-dock .dialogue-box {
+  padding:4px 12px 7px;
+  border:0;
+  border-radius:12px 12px 0 0;
+  background:transparent;
+  box-shadow:none;
+}
+.game-dock .dlg-top { min-height:28px; margin:0; }
+.game-dock .dlg-status { color:var(--arena-muted); font:800 12px/1.2 Nunito,sans-serif; }
+.game-dock .dlg-status:empty { min-width:0; }
+.game-dock .dlg-status[data-who="you"] { color:var(--arena-mint); }
+.dialogue-actions { display:flex; gap:5px; }
+.dialogue-actions button, .game-dock .line-inspect {
+  background:#3f2d28;
+  color:var(--arena-paper);
+  border:1px solid #7b5948;
+  border-radius:6px;
+  padding:4px 8px;
+  font:800 12px/1.2 Nunito,sans-serif;
+  min-height:28px;
+}
+.dialogue-actions button[aria-expanded="true"], .game-dock .line-inspect[aria-expanded="true"] { border-color:var(--arena-brass); background:#614435; }
+.game-dock .chatlog {
+  display:flex;
+  justify-content:flex-start;
+  gap:0;
+  height:clamp(70px,9dvh,89px);
+  min-height:0;
+  max-height:none;
+  overflow:auto;
+  overflow-anchor:none;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#8d6652 transparent;
+}
+.show-chat .game-dock .chatlog { height:min(250px,29dvh); max-height:none; }
+.game-dock .dialogue-box .chat-line,
+.game-dock .dialogue-box .chat-line:last-child {
+  display:grid!important;
+  flex:0 0 auto;
+  grid-template-columns:95px minmax(0,1fr) auto;
+  align-items:baseline;
+  gap:8px;
+  min-height:33px;
+  padding:5px 0!important;
+  color:var(--arena-paper);
+  opacity:1!important;
+  font:750 16px/1.32 Nunito,sans-serif!important;
+  border:0!important;
+  border-radius:0!important;
+  background:none!important;
+}
+.game-dock .dialogue-box .chat-line + .chat-line { border-top:1px solid #614536!important; }
+body:not(.show-chat) .game-dock .dialogue-box .chat-line:nth-last-child(n+3) { display:none!important; }
+.game-dock .dialogue-box .chat-line:last-child .line-words { color:#fff1db; }
+.game-dock .dialogue-box .chat-line .line-speaker {
+  padding:0!important;
+  color:var(--arena-amber)!important;
+  background:none!important;
+  box-shadow:none!important;
+  text-transform:none;
+  letter-spacing:0;
+  white-space:normal;
+  font:900 13px/1.2 Nunito,sans-serif!important;
+}
+.game-dock .dialogue-box .chat-line .line-speaker::before { content:none; }
+.game-dock .dialogue-box [data-who="you"] .line-speaker { color:var(--arena-mint)!important; }
+.game-dock .dialogue-box [data-who="narrator"] .line-speaker { color:var(--arena-muted)!important; }
+.game-dock .dialogue-box [data-who="narrator"] .line-words { color:var(--arena-muted)!important; }
+.game-dock .line-words { min-width:0; overflow-wrap:anywhere; }
+body:not(.show-chat) .game-dock .line-words {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.game-dock .line-feedback {
+  grid-column:2/-1;
+  margin:0 0 3px;
+  padding:3px 0 3px 9px;
+  border-inline-start:2px solid var(--arena-amber);
+  color:#fff1db;
+  font:700 15px/1.4 Nunito,sans-serif;
+  overflow-wrap:anywhere;
+}
+.game-dock .line-feedback strong { margin-inline-end:.5em; color:var(--arena-amber); }
+body:not(.show-chat) .game-dock .chatlog:has(.chat-line:last-child .line-feedback) .chat-line:nth-last-child(2) { display:none!important; }
+.game-dock [data-severity="major"] .line-feedback { border-color:var(--arena-coral); }
+.game-dock [data-severity="major"] .line-feedback strong { color:var(--arena-coral); }
+.game-dock .line-feedback span { display:block; }
+.game-dock .chat-line[data-severity="minor"] .line-words { text-decoration:underline dashed #d6a46a; text-underline-offset:4px; }
+.game-dock .chat-line[data-severity="major"] .line-words { text-decoration:underline solid #e2877c; text-underline-offset:4px; }
+.game-dock .dialogue-box .chat-line.live-caption .line-words::after { content:""; animation:none; }
+.game-dock .dialogue-box .chat-line.live-caption.empty { display:none!important; }
+.game-dock .shopping-strip { display:none; }
+.bakery-active:not(.boss-mode) .game-dock .shopping-strip {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:4px 12px;
+  padding:6px 10px;
+  margin:5px 6px 0;
+  border-radius:6px;
+  background:#f1dfbb;
+  color:#3e2c24;
+  font:800 14px/1.35 Nunito,sans-serif;
+}
+.shopping-strip strong { color:#684831; font:800 14px/1.35 Fraunces,serif; }
+.shopping-strip .jonas-list {
+  display:flex;
+  flex-wrap:wrap;
+  gap:3px 13px;
+  margin:0;
+  padding:0;
+  list-style:none;
+  font:inherit;
+}
+.shopping-strip .jonas-list li {
+  margin:0;
+  padding:0;
+  border:0;
+  color:inherit;
+  font:inherit;
+}
+.shopping-strip .jonas-list li { gap:5px; }
+.shopping-strip .jonas-list .box {
+  width:13px;
+  height:13px;
+  border:1px solid #87664d;
+  border-radius:3px;
+  color:#285c46;
+  font:900 11px/1 Nunito,sans-serif;
+}
+.shopping-strip .jonas-list li.done { color:#285c46; }
+.shopping-strip .jonas-list li.part { color:#754811; }
+.shopping-strip .jonas-list li.avoid { color:#743e32; }
+.shopping-strip .jonas-list li.broken { color:#8c2720; }
+.game-dock .dialogue-box .chat-line[data-pending="true"] .line-words { color:var(--arena-muted); }
+.game-dock .dialogue-detail {
+  margin-top:5px;
+  height:min(16dvh,104px);
+  overflow:auto;
+  padding:10px 12px;
+  border-radius:8px;
+  border:1px solid var(--arena-brass);
+  background:#31211f;
+  color:#fff1db;
+  font:750 14px/1.4 Nunito,sans-serif;
+}
+.game-dock .dialogue-detail p { margin:3px 0 0; }
+.game-dock .detail-correction { color:var(--arena-mint); }
+.game-dock .detail-english { color:#f1d2a8; }
+.game-dock button:focus-visible, #miniLesson button:focus-visible { outline:2px solid #f0c28c; outline-offset:2px; }
+.game-dock.bottom-overlay .panel {
+  min-height:0;
+  max-height:min(28dvh,250px)!important;
+  overflow:auto!important;
+  border:0!important;
+  border-top:1px solid var(--arena-brass)!important;
+  border-radius:0 0 11px 11px!important;
+  box-shadow:none!important;
+  padding:5px 10px!important;
+  background:var(--arena-paper)!important;
+  color:#35251e;
+}
+.game-dock .panel .waiting { margin:0; }
+.game-dock .panel .prompt, .game-dock .panel .feedback { font-size:14px; }
+.game-dock .panel .feedback.show { margin:6px 0 0; padding:6px 8px; }
+.game-dock .panel .choices { grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+.game-dock .panel .choices button { min-height:35px; padding:4px 8px; }
+.game-dock.bottom-overlay .talk .mic { width:44px!important; height:44px!important; font-size:18px!important; }
+.game-dock.bottom-overlay .talk .talk-state { font-size:14px!important; }
+.game-dock.bottom-overlay .talk .mic,
+.game-dock.bottom-overlay .talk .kb-toggle { grid-row:1; }
+.game-dock.bottom-overlay .talk .mic {
+  background:#68442e!important;
+  border:1px solid #472f25!important;
+  border-radius:9px!important;
+  box-shadow:none!important;
+}
+.game-dock.bottom-overlay .talk .mic.rec {
+  background:#963e35!important;
+  animation:none!important;
+}
+.game-dock.bottom-overlay .talk .speakrow { min-width:0; }
+.game-dock.bottom-overlay .talk { grid-template-columns:auto minmax(0,1fr) auto; }
+.game-dock.bottom-overlay .talk .kb-toggle { justify-self:end; }
+.game-dock.bottom-overlay [hidden] { display:none!important; }
+.game-dock #miniControls .animal-status, .game-dock #miniControls #prepQ { margin:0 0 5px; }
+.game-dock #prepQ:empty { display:none; }
+.game-dock .prep-entry { display:flex; gap:6px; align-items:center; }
+.game-dock .prep-entry input { flex:1; min-width:0; min-height:38px; padding:5px 8px; color:#35251e; background:#fff8eb; border:1px solid #946247; border-radius:6px; font:inherit; }
+.game-dock .animal-answer { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; }
+.game-dock .animal-answer [data-mic] { grid-column:auto; }
+#miniLesson {
+  position:relative;
+  overflow:hidden;
+  min-width:0;
+  background:#e8c89c;
+  padding:0;
+  color:#39291f;
+}
+#miniLesson .animal-header, #miniLesson .prep-top {
+  position:absolute;
+  z-index:10;
+  inset:8px 10px auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:6px 10px;
+  border:1px solid #946247;
+  border-radius:8px;
+  color:var(--arena-paper);
+  background:#3d2722ef;
+}
+#miniLesson h1, #miniLesson h2 { font:800 clamp(15px,2.5vw,24px)/1.1 Fraunces,serif; margin:0; }
+#miniLesson .animal-level { color:var(--arena-muted); margin:0 0 3px; font-size:11px; }
+#miniLesson .animal-body, #miniLesson .prep-root { height:100%; }
+#miniLesson .animal-stage, #miniLesson .prep-stage {
+  position:absolute;
+  inset:0;
+  height:100%;
+  margin:0;
+  border:0;
+  border-radius:0;
+  background:linear-gradient(to bottom,#f2d8ad 0 68%,#b07a50 68% 69%,#d6a773 69%);
+}
+#miniLesson .animal-stage { grid-template-columns:minmax(0,1fr) auto; padding:18% 8% 7%; }
+#miniLesson .animal-fusion-caption, #miniLesson .animal-progress {
+  position:absolute;
+  z-index:6;
+  margin:0;
+  padding:3px 8px;
+  border-radius:5px;
+  color:#fff1db;
+  background:#3d2722;
+}
+#miniLesson .animal-progress { left:10px; bottom:8px; }
+#miniLesson .animal-fusion-caption { right:10px; bottom:8px; }
+#miniLesson .animal-reject { width:clamp(62px,18cqw,132px); }
+#arenaViewport #miniLesson:has(.prep-root) { height:100%; }
+#miniLesson .prep-stage {
+  isolation:isolate;
+  background:linear-gradient(#f2d8ad,#e6bc8c);
+}
+#miniLesson .prep-wall {
+  position:absolute;
+  inset:0 0 51%;
+  background:repeating-linear-gradient(90deg,#a96f421a 0 2px,transparent 2px 9%);
+  border-bottom:7px solid #9f6743;
+}
+#miniLesson .prep-floor {
+  height:51%;
+  background:repeating-linear-gradient(0deg,transparent 0 19%,#a269453b 19% 20%),linear-gradient(#cf9c6a,#e7ba85);
+}
+#miniLesson .prep-table {
+  top:50%;
+  width:49%;
+  height:26%;
+}
+#miniLesson .prep-table::before {
+  content:"";
+  position:absolute;
+  inset:78% 5% 1%;
+  border-radius:50%;
+  background:#63391f40;
+  filter:blur(5px);
+}
+#miniLesson .prep-table-top {
+  width:100%;
+  height:18%;
+  border:2px solid #6d432c;
+  border-radius:6px;
+  background:linear-gradient(#c18f57 0 39%,#9b643d 40% 100%);
+  box-shadow:0 4px 0 #68402c,0 8px 12px #48281d40;
+}
+#miniLesson .prep-leg {
+  top:15%;
+  width:9%;
+  height:84%;
+  border:2px solid #6d432c;
+  background:linear-gradient(90deg,#a87446,#784b32);
+}
+#miniLesson .prep-leg.l { left:6%; }
+#miniLesson .prep-leg.r { right:6%; }
+#miniLesson .prep-dog { width:min(36%,43cqh,330px); }
+#miniLesson .prep-stage::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:9;
+  pointer-events:none;
+  border:4px solid #f3947f;
+  box-shadow:inset 0 0 45px #cc3d3880;
+  opacity:0;
+}
+#miniLesson .prep-stage.prep-error::after { animation:prep-error .73s ease-out; }
+@keyframes prep-error { 0%,30% { opacity:1; } 100% { opacity:0; } }
+#miniLesson .prep-back, #miniLesson [data-exit] {
+  background:var(--arena-paper);
+  color:#39291f;
+  min-height:34px;
+  padding:4px 8px;
+}
+#miniLesson .animal-header h1, #miniLesson .prep-top h2 {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+#miniLesson .mini-result { display:grid; place-content:center; height:100%; text-align:center; padding:16px; }
+body.is-mini #stage, body.is-mini #lessonTools, body.is-mini #lessonToolsBtn,
+body.is-mini #xp, body.is-mini #combo, body.is-mini #stageWrap .safe-tray { display:none!important; }
+body.is-mini #stageWrap .hud-overlay { grid-template-columns:auto minmax(0,1fr) auto; }
+@media (max-width:600px) {
+  #stageWrap { padding:5px 7px max(6px,env(safe-area-inset-bottom)); gap:5px; }
+  #stageWrap .hud-overlay { gap:4px; }
+  #stageWrap .hud-overlay .health-meter { width:80px!important; min-width:0; }
+  #stageWrap .hud-overlay .health-caption > span:first-child { display:none; }
+  #stageWrap .hud-overlay .health-track { height:9px!important; }
+  #stageWrap .hud-overlay .xp { padding:3px 5px; font-size:12px; }
+  #stageWrap .hud-overlay .xp::before { width:9px; height:9px; }
+  #stageWrap .hud-overlay .curquest { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #stageWrap .hud-overlay .curquest small { display:block; margin:0; }
+  #stageWrap .hud-overlay .hud-left { grid-column:1; grid-row:1; }
+  #stageWrap .hud-overlay .curquest { grid-column:2; grid-row:1; }
+  #stageWrap .hud-overlay .lesson-tools-toggle { grid-column:3; grid-row:1; padding-inline:5px; }
+  #stageWrap .hud-overlay .tools { grid-column:4; grid-row:1; }
+  body.is-mini #stageWrap .hud-overlay .tools { grid-column:3; }
+  #stageWrap .hud-overlay .tools { gap:3px; }
+  #stageWrap .hud-overlay .tools button { min-width:32px; min-height:32px; padding:2px 4px; }
+  #arenaViewport #miniLesson { height:100%; aspect-ratio:auto; }
+  #miniLesson .animal-stage { padding:18% 12% 12%; }
+  .game-dock .dialogue-box { padding:3px 8px 4px; }
+  .game-dock .chatlog { height:101px; }
+  .show-chat .game-dock .chatlog { height:min(250px,29dvh); }
+  .game-dock .dialogue-box .chat-line, .game-dock .dialogue-box .chat-line:last-child {
+    grid-template-columns:72px minmax(0,1fr) auto;
+    align-items:start;
+    gap:6px;
+    font-size:15px!important;
+  }
+  .game-dock .chat-line .line-speaker, .game-dock .chat-line .line-words { padding-top:4px!important; }
+  .game-dock .line-feedback { grid-column:1/-1; }
+  .dialogue-actions button, .game-dock .line-inspect { min-height:32px; }
+  .game-dock .animal-answer { grid-template-columns:auto minmax(0,1fr) auto; gap:4px; }
+  .game-dock .animal-answer button { padding:4px 6px; font-size:12px; }
+  .game-dock .animal-type input { padding:5px; }
+}
+@media (max-width:600px) and (min-height:650px) {
+  .bakery-active:not(.boss-mode) #stageWrap {
+    grid-template-rows:auto auto auto;
+    align-content:center;
+    overflow:auto;
+  }
+  .bakery-active:not(.boss-mode) #arenaViewport {
+    container-type:inline-size;
+    aspect-ratio:1024 / 688;
+  }
+  .bakery-active:not(.boss-mode) #arenaViewport #stage.dir-stage { width:100%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .game-dock .chat-line *, .game-dock .dlg-status { animation:none!important; transition:none!important; }
+  #miniLesson .prep-dog, #miniLesson .prep-stage.prep-error::after { animation:none!important; transition:none!important; }
+  #miniLesson .prep-stage.prep-error::after { opacity:1; }
+}
+
+</style>
 </head>
 <body>
 <div id="stageWrap">
-  <div id="stage"></div>
+  <div id="arenaViewport">
+    <div id="stage"></div>
+    <section id="miniLesson" hidden></section>
+  </div>
 
   <!-- top: health, XP, current quest, tools -->
   <header class="hud-overlay">
@@ -517,7 +1181,6 @@
     <button id="lessonToolsBtn" class="lesson-tools-toggle" type="button" aria-expanded="false" aria-controls="lessonTools">Tools</button>
     <div class="tools">
       <span class="vmode" id="vmode" hidden></span>
-      <button id="transcriptBtn" title="Show the full transcript" aria-label="Transcript">💬</button>
       <button id="muteBtn" title="Mute game audio" aria-label="Mute game audio" aria-pressed="false">🔊</button>
       <button id="restartBtn" title="Restart lesson" aria-label="Restart">↺</button>
     </div>
@@ -525,12 +1188,6 @@
 
   <!-- right: Jonas' note as a checklist, hint, live talk, ask for an item -->
   <aside class="side-overlay" id="lessonTools">
-    <div class="jonas-note">
-      <span class="pin" aria-hidden="true"></span>
-      <h3>Jonas’ Zettel</h3>
-      <ul id="jonasList" class="jonas-list"></ul>
-      <p class="sign">– J.</p>
-    </div>
     <div class="tool-card">
       <button id="hintBtn" type="button" disabled>💡 Hint <span id="hintCount"></span></button>
       <p id="hintText" class="hint-text" role="status" hidden></p>
@@ -554,10 +1211,22 @@
   </aside>
 
   <!-- bottom: live transcript (subtitles) and Frau Krüger's question with the answer controls -->
-  <div class="bottom-overlay">
-    <div class="chat-overlay"><div id="chatlog" class="chatlog" aria-live="polite"></div></div>
-    <div class="lesson-dialogue" id="lessonDialogue" role="status" aria-live="polite" lang="de"><strong></strong><span></span></div>
+  <div class="bottom-overlay game-dock">
+    <section class="shopping-strip" aria-label="Jonas’ shopping list"><strong>Jonas’ list</strong><ul id="jonasList" class="jonas-list"></ul></section>
+    <div id="dialogue" class="dialogue-box">
+      <div class="dlg-top">
+        <span id="dlgStatus" class="dlg-status" role="status"></span>
+        <div class="dialogue-actions">
+          <button id="transcriptBtn" type="button" aria-expanded="false" aria-controls="chatlog">History</button>
+          <button id="dialogueLatest" type="button" hidden>Latest</button>
+        </div>
+      </div>
+      <div id="chatlog" class="chatlog dlg-lines" role="log" aria-label="Conversation"></div>
+      <div id="dialogueDetail" class="dialogue-detail" aria-live="polite" hidden></div>
+    </div>
+    <div class="lesson-dialogue" id="lessonDialogue" aria-hidden="true" hidden><strong></strong><span></span></div>
     <section class="panel" id="panel"><p class="waiting">Loading the bakery…</p></section>
+    <section id="miniControls" class="panel" hidden></section>
   </div>
 </div>
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
@@ -566,29 +1235,32 @@
 <script src="vendor/rive/rive.js"></script>
 <script src="rig.js?v=20261128211334"></script>
 <script src="stage-safe.js?v=20261128211334"></script>
-<script src="director.js?v=counter-top"></script>
-<script src="js/game-audio.js?v=1"></script>
-<script src="js/boss-fx.js?v=audio-audit"></script>
+<script src="director.js?v=consistent2"></script>
+<script src="js/game-audio.js?v=louder"></script>
+<script src="js/boss-fx.js?v=louder"></script>
 <script src="js/rive.js?v=rive-only"></script>
 <script src="js/dom.js?v=20261128211334"></script>
-<script src="js/scoring.js?v=impatient"></script>
+<script src="js/scoring.js?v=consistent"></script>
 <script src="js/voice.js?v=game-audio"></script>
-<script src="js/music.js?v=game-audio"></script>
-<script src="content/de-a2-bakery.js?v=counter-top"></script>
-<script src="content/de-a2-bakery.cast.js?v=audio-audit"></script>
+<script src="js/music.js?v=louder2"></script>
+<script src="content/de-a2-bakery.js?v=jonas-short"></script>
+<script src="content/de-a2-bakery.cast.js?v=quirky"></script>
 <script src="content/de-a2-bakery.assets.js?v=20261128211334"></script>
-<script src="js/listen.js?v=20261128211334"></script>
-<script src="js/turn.js?v=impatient"></script>
+<script src="js/listen.js?v=caption-20261128211334"></script>
+<script src="js/turn.js?v=voice-first"></script>
 <script src="js/character-agent.js?v=impatient"></script>
 <script src="js/agents.js?v=impatient"></script>
 <script src="js/bubble.js?v=20261128211334"></script>
-<script src="js/boss.js?v=audio-audit"></script>
+<script src="js/boss.js?v=louder"></script>
 <script src="js/animal-fusion.js?v=mix-features-2"></script>
-<script src="js/animal-lesson.js?v=game-audio"></script>
-<script src="js/prepositions.js?v=game-audio"></script>
-<script src="js/game.js?v=impatient"></script>
+<script src="js/animal-lesson.js?v=arena"></script>
+<script src="js/prepositions.js?v=arena"></script>
+<script src="js/game.js?v=moods"></script>
 <script src="js/request-mode.js?v=game-audio"></script>
-<script src="js/live.js?v=impatient"></script>
+<script src="js/live.js?v=arena"></script>
+<script src="js/dialogue.js?v=arena"></script>
+<script src="js/live-caption.js?v=arena"></script>
+<script src="js/translate.js?v=arena"></script>
 <script src="js/hud.js?v=20261128211334"></script>
 </body>
 </html>

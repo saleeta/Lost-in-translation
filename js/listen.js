@@ -73,7 +73,8 @@
       srDone = new Promise(res=>{ rec.onend = ()=>res(); rec.onerror = ()=>res(); });
       rec.onresult = e=>{ let interim = ''; finalText = '';
         for(const r of e.results){ if(r.isFinal) finalText += r[0].transcript + ' '; else interim += r[0].transcript + ' '; }
-        srText = (finalText + interim).trim(); };
+        srText = (finalText + interim).trim();
+        window.dispatchEvent(new CustomEvent('sprachwelt-interim', {detail: srText})); };   // live caption (js/live-caption.js)
       try{ rec.start(); }catch(e){ rec = null; }
     }
 

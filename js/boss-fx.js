@@ -1,9 +1,7 @@
 /* Boss FX: what the super-saiyan fight sounds and feels like, outside the Rive canvas.
    All sounds are synthesized with Web Audio (no files): power-up charge + thunder, bread whoosh,
    bread impact (thud, crust crunch, doughy splat), a pounding heartbeat from the 2nd hit, a muffled K.O.
-   Music: before the power-up the boss theme is muffled (low-pass); the power-up rips it open,
-   speeds it up and adds a growling energy drone that rises with her rage.
-   Getting hurt: the screen edges throb red, then blur, and the K.O. blurs to black.
+   Music: the boss theme plays clearly; the power-up speeds it up and adds a growling energy drone that rises with her rage.
 
    BossFX.attachMusic(audioEl) · powerUp() · rage(0..3) · throwBread(i) · reset()
    (js/rive.js calls these from bossMorph / bossRage / bossThrow; js/boss.js attaches the music.) */
@@ -110,7 +108,7 @@
     if (!el || !audio()) return;
     try {
       const src = ctx.createMediaElementSource(el);
-      const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 650; filter.Q.value = 0.8;
+      const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 20000; filter.Q.value = 0.7;   // open: the theme is heard from the first second (only the K.O. muffles it)
       src.connect(filter).connect(GameAudio.bus('music'));
       music = { el, filter };
       el.playbackRate = 1;
@@ -143,25 +141,6 @@
     }
   }
 
-  /* ---------- getting hurt: subtle, from the edges inward ----------
-     hit 1: the screen edges throb faintly red, like a pulse
-     hit 2: the throb gets stronger and the edges start to blur
-     hit 3 (K.O.): the blur closes in, then everything fades to black (the K.O. card sits above it) */
-  function overlay() {
-    let o = document.getElementById('screenDamage');
-    if (!o) {
-      o = document.createElement('div'); o.id = 'screenDamage'; o.setAttribute('aria-hidden', 'true');
-      o.innerHTML = '<div class="dmg-blur"></div><div class="dmg-throb"></div><div class="dmg-black"></div>';
-      document.body.append(o);
-    }
-    return o;
-  }
-  function damage(lvl) {
-    const o = overlay();
-    o.dataset.level = Math.min(3, lvl);
-    // one soft red pulse as the bread lands
-    o.classList.remove('hit'); void o.offsetWidth; o.classList.add('hit');
-  }
   window.BossFX = {
     attachMusic,
     powerUp() { hits = 0; sfxPowerUp(); startDrone(); setLevel(0); },
@@ -169,14 +148,12 @@
     throwBread(i) {
       sfxWhoosh(i);
       const lvl = ++hits;
-      setTimeout(() => { sfxImpact(lvl); damage(lvl); }, IMPACT_MS);
+      setTimeout(() => sfxImpact(lvl), IMPACT_MS);
     },
     reset() {
       hits = 0; level = 0;
       try { breathSrc?.stop(); } catch (e) { /* already finished */ }
       breathSrc = null;
-      const o = document.getElementById('screenDamage');
-      if (o) { o.classList.remove('hit'); o.dataset.level = 0; }   // every layer fades back out on its own transition
       if (drone && ctx) {
         const d = drone; drone = null;
         d.out.gain.setTargetAtTime(0, ctx.currentTime, 0.3);

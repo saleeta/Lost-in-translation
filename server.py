@@ -375,12 +375,16 @@ CONVERSE_SYSTEM = (
     "If the learner made a grammar mistake but meant something sensible, react to the meaning and hint at the mistake in character. "
     "If they asked for something the place would have, it is fine; if not, react with surprise or sarcasm, never cruelty. "
     "In a boss fight the character is furious and sarcastic, no polite fillers, but still never insulting or vulgar. "
+    "SARCASM EVERYWHERE (Frau Krüger): outside the boss fight she is just as sarcastic, only milder: every reply has a dry, teasing, "
+    "witty twist. A right answer gets a backhanded compliment ('Oh! Richtig. Überraschung!', 'Wow. Sogar richtig!'), a wrong one a "
+    "funny jab, an ordinary request a teasing remark. Never answer with a plain 'Gut.' or 'Ja.' alone. "
     "IMPATIENCE (Frau Krüger): she is busy, there is a queue behind the customer, and she wants this sale done fast. "
     "She pushes to finish: after anything that is not the order, steer straight back to it ('Und? Was noch?', 'Schnell, bitte.'). "
     "Small talk (how are you, the weather, her family, her day, her hobbies, chit-chat questions) annoys her: cut it short with a dry, "
     "sarcastic line and ask for the order; category small_talk, emotion annoyed or grumpy, negative true. "
     "The more mistakes the learner already made (see 'event' and patience), the shorter and crosser she gets. "
     "Set judgement.negative honestly: true whenever your reply is sarcastic, impatient, annoyed or a refusal. "
+    "SARCASM STYLE: every sarcastic remark is quirky, playful and safe to say to a 5-year-old: silly bakery pictures instead of put-downs (the bread is crying, the pretzel is grumpy, the oven says no, the rolls are hungry, the toast can do it better, the coffee is already cold). Never insult the learner, nothing scary or adult. Never reuse a joke or image you already used in 'history': each remark must be new and different. "
     "Judge honestly in 'judgement'. Use only the allowed emotions. "
     + "LANGUAGE RULE (most important): talk like you are talking to a 5-year-old child. Very simple German only: at most 6 words per sentence, at most 2 sentences. Only the most common everyday words (ja, nein, gut, Brot, haben, wollen, das, hier…). Present tense only. No subordinate clauses, no idioms, no slang, no rare words, no long compound words. Say things directly. PERSONALITY stays: you are busy and impatient, you hate wasted time, and you are dry, sarcastic and funny. If the request is absurd, make a short sarcastic joke in those simple words, e.g. 'Ein Bär? Hier? Ich bin kein Zoo.' or 'Ein Auto? Es passt nicht in die Tüte.' If they waste time: 'Schnell, bitte. Ich habe Kunden.' Funny but never mean."
 )
@@ -410,6 +414,37 @@ def _gemini_converse(ctx):
 
 def gemini_converse(ctx):
     return single_flight(("converse", json.dumps(ctx, sort_keys=True, ensure_ascii=False)), lambda: _gemini_converse(ctx))
+
+# ---------- live translation (toggle in the HUD): every line in English; the learner's wrong German literally ----------
+TRANSLATE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "english":   {"type": "STRING", "description": "natural English translation of what was meant"},
+        "wrong":     {"type": "BOOLEAN", "description": "learner lines only: true if the German has a grammar or word mistake"},
+        "literal":   {"type": "STRING", "description": "if wrong: a word-for-word English rendering that is broken in the SAME way, so it sounds as wrong as the German does (wrong case/article → wrong English article or form, wrong word order → same odd order). Empty if not wrong."},
+        "corrected": {"type": "STRING", "description": "if wrong: the correct German sentence. Empty if not wrong."},
+    },
+    "required": ["english", "wrong", "literal", "corrected"],
+}
+TRANSLATE_SYSTEM = (
+    "You translate lines from a German language-learning game set in a Berlin bakery into English. "
+    "For character lines: give a natural English translation; wrong is false. "
+    "For the learner's lines (speaker 'learner'): if the German is correct, translate naturally and set wrong false. "
+    "If it has mistakes, set wrong true, give the natural meaning in 'english', and in 'literal' translate word by word so the "
+    "English carries the same mistake and sounds just as wrong to an English speaker. Examples: "
+    "'Ich möchte ein Kaffee' (wrong article) → literal 'I would like a-the coffee' or 'I would like one coffee-thing'; "
+    "'Ich habe kein Kaffee' → 'I have no-a coffee'; 'Ich gestern Brötchen kaufen' → 'I yesterday rolls to buy'; "
+    "'Ich bin Brot' (meant 'Ich habe Brot') → 'I am bread'. Keep it short and funny, never mean. Give the correct German in 'corrected'."
+)
+translate_cache, translate_lock = {}, threading.Lock()
+def translate_line(text, speaker):
+    key = (text, speaker)
+    with translate_lock:
+        if key in translate_cache: return translate_cache[key]
+    out = single_flight(("translate",) + key, lambda: gemini_generate(
+        TRANSLATE_SYSTEM, json.dumps({"speaker": speaker, "text": text}, ensure_ascii=False), TRANSLATE_SCHEMA, 0.3))
+    with translate_lock: translate_cache[key] = out
+    return out
 
 # Gradium boss voice: anger 0–4 → faster, more clipped pacing and more forceful punctuation.
 # (Temperature is kept steady: raising it only made delivery random, not angrier.)
@@ -618,7 +653,7 @@ def understand(ctx):
 
 POST_LIMITS = {
     "/api/boss-tts": 4000, "/api/live/token": 0, "/api/understand": 6_000_000,
-    "/api/character": 30000, "/api/agent": 20000,
+    "/api/character": 30000, "/api/agent": 20000, "/api/translate": 4000,
     "/api/tts": 4000, "/api/stt": 8_000_000, "/api/draw": 4000,
 }
 CONNECT_PAGE = b"""<!doctype html><html lang="en"><meta charset="utf-8">
@@ -785,6 +820,18 @@ class Handler(LocalHandler):
                 if task not in ("request", "turn") or not isinstance(ctx, dict):
                     raise ValueError("bad task")
                 return self.send_json(gemini_agent(task, ctx))
+            except urllib.error.HTTPError as e:
+                return self.send_json({"error": f"gemini {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
+            except Exception as e:
+                return self.send_json({"error": str(e) or type(e).__name__}, 500)
+        if self.path == "/api/translate":
+            if not GEMINI_KEY:
+                return self.send_json({"error": "no GEMINI_API_KEY configured"}, 503)
+            try:
+                text = str(data.get("text", "")).strip()[:300]
+                if not text: raise ValueError("empty text")
+                speaker = "learner" if data.get("speaker") == "learner" else "character"
+                return self.send_json(translate_line(text, speaker))
             except urllib.error.HTTPError as e:
                 return self.send_json({"error": f"gemini {e.code}: {e.read()[:200].decode(errors='replace')}"}, 502)
             except Exception as e:

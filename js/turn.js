@@ -80,6 +80,27 @@
     return {kind:'offTopic'};
   }
 
+  // a spoken amount of money → euros: "sieben Euro achtzig", "sieben achtzig", "7,80", "7 Euro 80"
+  const NUMW = {null:0,ein:1,eins:1,eine:1,einen:1,zwei:2,drei:3,vier:4,fuenf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwoelf:12,
+                dreizehn:13,vierzehn:14,fuenfzehn:15,sechzehn:16,siebzehn:17,achtzehn:18,neunzehn:19,zwanzig:20,dreissig:30,
+                vierzig:40,fuenfzig:50,sechzig:60,siebzig:70,achtzig:80,neunzig:90};
+  function numWord(w){
+    if(/^\d+$/.test(w)) return +w;
+    if(w in NUMW) return NUMW[w];
+    const m = w.match(/^(\w+?)und(\w+)$/);   // einundzwanzig
+    return m && (m[1] in NUMW) && (m[2] in NUMW) ? NUMW[m[1]] + NUMW[m[2]] : null;
+  }
+  function euros(t){
+    const raw = String(t||'').toLowerCase(), d = raw.match(/(\d+)\s*[,.]\s*(\d{1,2})/);
+    if(d) return +d[1] + +(d[2].padEnd(2,'0'))/100;
+    const nums = [];
+    norm(t).split(/\s+/).forEach(w=>{ if(w==='euro' || w==='eur') nums.push('€'); else { const n = numWord(w); if(n!=null) nums.push(n); } });
+    const vals = nums.filter(n=>n!=='€');
+    if(!vals.length) return null;
+    return vals[0] + (vals.length > 1 && vals[1] < 100 ? vals[1]/100 : 0);
+  }
+  const fmtEuro = v => v.toFixed(2).replace('.', ',') + ' €';
+
   /* judge({step, transcript, metrics, status}) → {verdict, ok, heart, xpDelta, expr, line, fb, choice, hesitation} */
   function judge({step, transcript='', metrics=null, status='speech', mode='lesson'}){
     const LINES = mode === 'boss' ? BOSS_LINES : LESSON_LINES;
@@ -103,6 +124,12 @@
       const s = similarity(transcript, step.answer);
       if(norm(transcript).replace(/[^a-z ]/g,'') === norm(step.answer)) res = {verdict:'correct'};
       else { const m = (step.mistakes||[]).find(m=>(' '+norm(transcript)+' ').includes(' '+norm(m.has)+' ')); if(m) res = {verdict:'wrong', fb:m.fb, point:m.point}; else if(s >= .95) res = {verdict:'correct'}; }
+    }
+
+    else if(step.type==='pay' && step.amount){
+      const said = euros(transcript);
+      if(said != null) res = Math.abs(said - step.amount) < .001 ? {verdict:'correct'}
+        : {verdict:'wrong', fb: said < step.amount ? `That is too little: ${fmtEuro(said)} instead of ${fmtEuro(step.amount)}.` : `That is too much: say exactly ${fmtEuro(step.amount)}.`};
     }
 
     if(res?.verdict==='correct'){

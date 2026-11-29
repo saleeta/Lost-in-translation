@@ -18,7 +18,7 @@ window.LESSON_DE_A2_BAKERY = (function(){
                 slot:{x:57,floor:89,w:19,h:48}, onStage:true, anchor:true, aliases:['Frau Krüger','Krüger'],
                 bossForm:{svg:'assets/cast/baker/monster.svg', slot:{x:44,floor:89,w:32,h:62}}},
       jonas:   {name:'Jonas', set:'assets/cast/jonas/', memory:true, fixed:true,
-                slot:{x:-5,y:24,w:18}, onStage:false, aliases:['Jonas']},
+                slot:{x:2,y:24,w:25}, onStage:false, aliases:['Jonas']},
     },
     props: {
       broetchen:   {label:'Brötchen', words:['brötchen'], svg:P+'broetchen.svg', cm:12},
@@ -48,18 +48,10 @@ window.LESSON_DE_A2_BAKERY = (function(){
     'dativ-mit':     {title:'mit + Dativ', rule:'mit always takes the Dativ: die U-Bahn → mit der U-Bahn, das Rad → mit dem Rad.'},
   };
 
+  // Jonas' shopping list: he reads it out in his intro; the side panel shows it as a checklist
+  const note = {from:'Jonas', text:'Hey! Kannst du bitte zum Bäcker gehen? Wir brauchen vier Brötchen, zwei Brezeln und ein Roggenbrot. Kuchen esse ich nicht mehr – ich mache jetzt Sport! 💪\nDanke! Jonas'};
+
   const quests = [
-    { id:'q1', title:'Jonas’ Zettel', goal:'Read the shopping note', skills:['vocab'], steps:[
-      { id:'q1s1', type:'note', ask:'Na, Jonas hat Ihnen einen Zettel gegeben? Was sollen Sie NICHT kaufen?', skills:['vocab'], point:'read-neg',
-        note:{from:'Jonas', text:'Hey! Kannst du bitte zum Bäcker gehen? Wir brauchen vier Brötchen, zwei Brezeln und ein Roggenbrot. Kuchen esse ich nicht mehr – ich mache jetzt Sport! 💪\nDanke! Jonas'},
-        prompt:'Was sollst du NICHT kaufen? (What should you NOT buy?)',
-        choices:[{t:'Kuchen', ok:true}, {t:'Brötchen', fb:'Brötchen are on the list: „vier Brötchen“.'}, {t:'Roggenbrot', fb:'„ein Roggenbrot“ is on the list.'}],
-        hint:'Look for „nicht“ in the note.' },
-      { id:'q1s2', type:'note', ask:'Und wie viele Brezeln brauchen Sie?', skills:['vocab'], point:'numbers',
-        prompt:'Wie viele Brezeln brauchst du? (How many pretzels?)',
-        choices:[{t:'zwei', ok:true}, {t:'vier', fb:'Vier is the number of Brötchen.'}, {t:'eine', fb:'Read again: „zwei Brezeln“.'}],
-        hint:'The number comes right before „Brezeln“.' },
-    ]},
     { id:'q2', title:'Bestellen wie ein Profi', goal:'Order everything politely', skills:['speaking','grammar'], steps:[
       { id:'q2s1', type:'choice', skills:['speaking','grammar'], point:'polite-order',
         npc:[{who:'krueger', text:"Guten Morgen! Was darf's sein?"}],
@@ -147,9 +139,11 @@ window.LESSON_DE_A2_BAKERY = (function(){
     ]},
   ];
 
+  // Jonas sends you off with his list, then the conversation with Frau Krüger starts right away
   const intro = [
-    {who:'jonas', text:'Hey! Can you go to the bakery for me? I left you a note.', enter:true},
-    {who:'jonas', text:'Frau Krüger is super nice. But she is strict about grammar!', leave:true},
+    {who:'jonas', text:'Hey! Can you go to the bakery for me?', enter:true},
+    {who:'jonas', text:'I gave you my shopping list. Bring everything back, okay?'},
+    {who:'jonas', text:'Frau Krüger is nice. But strict about grammar!', leave:true},
   ];
   const outro = [{who:'krueger', text:'Herzlich willkommen im Kiez! Bis morgen!'}];
 
@@ -231,5 +225,5 @@ window.LESSON_DE_A2_BAKERY = (function(){
     },
   };
 
-  return {id:'de-a2-l1', language:'Deutsch', level:'A2', title:'Die Bäckerei um die Ecke', next:'Die WG-Besichtigung', scene, points, quests, intro, outro, boss};
+  return {id:'de-a2-l1', language:'Deutsch', level:'A2', title:'Die Bäckerei um die Ecke', next:'Die WG-Besichtigung', scene, points, note, quests, intro, outro, boss};
 })();
