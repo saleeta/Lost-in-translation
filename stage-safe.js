@@ -23,8 +23,17 @@
       const svg=Rig.parse(raw);if(svg.localName!=='svg'||svg.querySelector('parsererror')||svg.querySelectorAll('*').length>12000)throw Error('Malformed SVG');
       svg.querySelectorAll('script,foreignObject,image,feImage,iframe,object,embed,a,style,animate,animateMotion,animateTransform,set').forEach(n=>n.remove());
       [svg,...svg.querySelectorAll('*')].forEach(n=>{for(const a of [...n.attributes]){
-        if(/^on/i.test(a.name)||/^(href|xlink:href)$/i.test(a.name)&&!a.value.startsWith('#')||/url\s*\(/i.test(a.value)&&!/url\s*\(\s*#[-\w]+\s*\)/i.test(a.value))n.removeAttribute(a.name);
+        if(/^on/i.test(a.name)||/^(href|xlink:href)$/i.test(a.name)&&!a.value.startsWith('#')||unsafeCssRefs(a.value))n.removeAttribute(a.name);
       }});return svg;
+    }
+    // True when a value could cause a non-local resource fetch: every url(...) must be a same-document fragment.
+    function unsafeCssRefs(value){
+      const v=String(value).replace(/\/\*[\s\S]*?\*\//g,'');
+      if(/\\/.test(v)&&/\(/.test(v))return true; // CSS escapes (e.g. u\72l(...)) can disguise a function name
+      if(/@import|image-set\s*\(|(^|[^-\w])src\s*\(|\bcross-fade\s*\(/i.test(v))return true;
+      const all=v.match(/url\s*\(/gi)||[];if(!all.length)return false;
+      const local=v.match(/url\s*\(\s*#[-\w]+\s*\)/gi)||[];
+      return all.length!==local.length;
     }
     async function load(id,def){
       if(meta[id])return meta[id];
