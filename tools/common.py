@@ -108,8 +108,173 @@ def validate_svg(svg):
 
 
 def safe_path(rel):
-    """Resolve a project-relative path and make sure it stays inside assets/."""
+    """Resolve a project-relative path and make sure it stays inside assets/.
+
+    The result is only a point-in-time snapshot. Do NOT use it for later filesystem access: use the
+    asset_* helpers below, which re-resolve every component without following symlinks.
+    """
     full = os.path.realpath(os.path.join(ROOT, rel))
     if os.path.commonpath([full, ASSETS]) != ASSETS:
         raise SystemExit(f"Refusing path outside assets/: {rel!r}")
     return full
+
+
+# ---------------------------------------------------------------------------------------------
+# TOCTOU-safe asset access. Validation and use happen in one step: the path is walked component by
+# component from a pinned descriptor of assets/ with O_NOFOLLOW, so a directory swapped for a symlink
+# after an earlier check is refused instead of redirecting the read/write outside assets/.
+# ---------------------------------------------------------------------------------------------
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_DIRFD_OK = (_NOFOLLOW != 0 and hasattr(os, "O_DIRECTORY") and os.open in os.supports_dir_fd
+             and os.stat in os.supports_dir_fd and os.mkdir in os.supports_dir_fd)
+_ROOT_FD = None
+
+
+def _assets_fd():
+    global _ROOT_FD
+    if _ROOT_FD is None:
+        _ROOT_FD = os.open(ASSETS, os.O_RDONLY | os.O_DIRECTORY | _NOFOLLOW)
+    return _ROOT_FD
+
+
+def _parts(rel):
+    """Lexically validate `rel` (project-relative) and return its components below assets/."""
+    base = os.path.normpath(os.path.join(ROOT, "assets"))
+    full = os.path.normpath(os.path.join(ROOT, rel))
+    try:
+        inside = os.path.commonpath([full, base]) == base
+    except ValueError:
+        inside = False
+    if not inside:
+        raise SystemExit(f"Refusing path outside assets/: {rel!r}")
+    rest = os.path.relpath(full, base)
+    return [] if rest == "." else rest.split(os.sep)
+
+
+def _refuse(rel, err):
+    return SystemExit(f"Refusing asset path {rel!r}: symlink or non-directory component ({err})")
+
+
+def _is_link(p):
+    return os.path.islink(p) or (hasattr(os.path, "isjunction") and os.path.isjunction(p))
+
+
+def _walk(rel, parts, create):
+    """Return a descriptor for the directory `parts` below assets/ (POSIX path)."""
+    fd = os.dup(_assets_fd())
+    try:
+        for name in parts:
+            try:
+                nfd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | _NOFOLLOW, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                try:
+                    os.mkdir(name, 0o777, dir_fd=fd)
+                except FileExistsError:
+                    pass
+                try:
+                    nfd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | _NOFOLLOW, dir_fd=fd)
+                except OSError as e:
+                    raise _refuse(rel, e)
+            except OSError as e:
+                raise _refuse(rel, e)
+            os.close(fd)
+            fd = nfd
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _walk_fallback(rel, parts, create):
+    """Best-effort variant for platforms without dir_fd/O_NOFOLLOW: refuse links, then use the path."""
+    cur = ASSETS
+    if _is_link(cur):
+        raise _refuse(rel, "assets root is a link")
+    for name in parts:
+        cur = os.path.join(cur, name)
+        if _is_link(cur):
+            raise _refuse(rel, "link")
+        if not os.path.lexists(cur):
+            if not create:
+                raise FileNotFoundError(cur)
+            os.mkdir(cur)
+    return cur
+
+
+def asset_makedirs(rel):
+    """Create the directory `rel` (inside assets/) without following symlinks."""
+    parts = _parts(rel)
+    if _DIRFD_OK:
+        os.close(_walk(rel, parts, True))
+    else:
+        _walk_fallback(rel, parts, True)
+
+
+def asset_mkparents(rel):
+    """Create the parent directories of the file `rel` (inside assets/) without following symlinks."""
+    parts = _parts(rel)
+    if not parts:
+        raise SystemExit(f"Refusing asset file path {rel!r}")
+    asset_makedirs("/".join(["assets"] + parts[:-1]))
+
+
+def asset_exists(rel):
+    """True if the file `rel` (inside assets/) exists; symlinked directory components are refused."""
+    parts = _parts(rel)
+    if not parts:
+        raise SystemExit(f"Refusing asset file path {rel!r}")
+    if _DIRFD_OK:
+        try:
+            fd = _walk(rel, parts[:-1], False)
+        except FileNotFoundError:
+            return False
+        try:
+            os.stat(parts[-1], dir_fd=fd, follow_symlinks=False)
+            return True
+        except FileNotFoundError:
+            return False
+        finally:
+            os.close(fd)
+    try:
+        d = _walk_fallback(rel, parts[:-1], False)
+    except FileNotFoundError:
+        return False
+    return os.path.lexists(os.path.join(d, parts[-1]))
+
+
+def _open_asset(rel, write):
+    parts = _parts(rel)
+    if not parts:
+        raise SystemExit(f"Refusing asset file path {rel!r}")
+    if _DIRFD_OK:
+        fd = _walk(rel, parts[:-1], write)
+        try:
+            flags = (os.O_WRONLY | os.O_CREAT | os.O_TRUNC) if write else os.O_RDONLY
+            try:
+                ffd = os.open(parts[-1], flags | _NOFOLLOW, 0o666, dir_fd=fd)
+            except FileNotFoundError:
+                raise
+            except OSError as e:
+                raise _refuse(rel, e)
+        finally:
+            os.close(fd)
+        return os.fdopen(ffd, "w" if write else "r", encoding="utf-8")
+    d = _walk_fallback(rel, parts[:-1], write)
+    target = os.path.join(d, parts[-1])
+    if _is_link(target):
+        raise _refuse(rel, "link")
+    return open(target, "w" if write else "r", encoding="utf-8")
+
+
+def asset_write(rel, text):
+    """Write `text` to the file `rel` (inside assets/), never following symlinks."""
+    with _open_asset(rel, True) as f:
+        f.write(text)
+
+
+def asset_read(rel):
+    """Read the text file `rel` (inside assets/), never following symlinks."""
+    with _open_asset(rel, False) as f:
+        return f.read()

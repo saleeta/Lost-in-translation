@@ -4,11 +4,10 @@ Usage: python tools/gen_lab.py   (skips files that exist; writes assets/lab/*.sv
 import json, os, sys, time, re, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, f13_urlopen, load_env, safe_base_url, safe_path, validate_svg
+from common import ROOT, f13_urlopen, load_env, safe_base_url, asset_exists, asset_makedirs, asset_read, asset_write, validate_svg
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
-OUT = safe_path("assets/lab")
-os.makedirs(OUT, exist_ok=True)
+asset_makedirs("assets/lab")
 
 BASE_CHAR = "a friendly middle-aged German baker woman with an apron and a headscarf, upper body, facing forward, flat vector illustration"
 EXPRESSIONS = [
@@ -32,15 +31,15 @@ def call(messages):
         return json.load(r)["choices"][0]["message"]["content"]
 
 def gen(name, messages):
-    path = safe_path(f"assets/lab/{name}.svg")
-    if os.path.exists(path):
+    rel = f"assets/lab/{name}.svg"
+    if asset_exists(rel):
         print("skip", name)
-        with open(path, encoding="utf-8") as f: return f.read()
+        return asset_read(rel)
     for attempt in range(5):
         try:
             t = time.time(); svg = call(messages)
             validate_svg(svg)
-            with open(path, "w", encoding="utf-8") as f: f.write(svg)
+            asset_write(rel, svg)
             labels = list(dict.fromkeys(re.findall(r"<!--(.*?)-->", svg)))
             print(f"ok   {name:14s} {time.time()-t:5.1f}s  {labels[:12]}"); return svg
         except Exception as e:
@@ -52,11 +51,11 @@ for key, label, expr in EXPRESSIONS:
     gen(key, [{"role": "user", "content": prompt}])
     manifest["expressions"].append({"file": f"{key}.svg", "label": label, "prompt": prompt})
 
-with open(safe_path("assets/lab/neutral.svg"), encoding="utf-8") as f: neutral = f.read()
+neutral = asset_read("assets/lab/neutral.svg")
 for key, label in FOLLOWUPS:
     ask = f"The same woman, same clothes and colors, but now {dict((k, e) for k, _, e in EXPRESSIONS)[key[3:]]}."
     gen(key, [{"role": "user", "content": f"{BASE_CHAR}, smiling gently"}, {"role": "assistant", "content": neutral}, {"role": "user", "content": ask}])
     manifest["followups"].append({"file": f"{key}.svg", "label": label, "prompt": ask})
 
-with open(safe_path("assets/lab/manifest.json"), "w", encoding="utf-8") as f: json.dump(manifest, f, indent=1)
+asset_write("assets/lab/manifest.json", json.dumps(manifest, indent=1))
 print("manifest written")

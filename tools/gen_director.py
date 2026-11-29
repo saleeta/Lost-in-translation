@@ -6,7 +6,7 @@ Writes assets/cast/<character>/<expression>.svg and assets/de-a2-l1/*.svg; skips
 import json, os, sys, time, re, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import ROOT, f13_urlopen, load_env, safe_base_url, safe_path, validate_svg
+from common import ROOT, f13_urlopen, load_env, safe_base_url, asset_exists, asset_mkparents, asset_write, validate_svg
 env = load_env()
 KEY, BASE, MODEL = env["F13_API_KEY"], safe_base_url(env["F13_BASE_URL"]), env.get("F13_MODEL", "espresso")
 
@@ -49,10 +49,9 @@ def call(prompt):
         return json.load(r)["choices"][0]["message"]["content"]
 
 def gen(rel, prompt, required_labels=()):
-    path = safe_path(rel)
-    if os.path.exists(path):
+    if asset_exists(rel):
         print("skip", rel); return
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    asset_mkparents(rel)
     for attempt in range(5):
         try:
             t = time.time(); svg = call(prompt[attempt % len(prompt)] if isinstance(prompt, tuple) else prompt)
@@ -62,7 +61,7 @@ def gen(rel, prompt, required_labels=()):
             if any(not re.search(pattern, "\n".join(labels), re.I) for pattern in required_labels):
                 raise ValueError(f"drawing is missing required components: {', '.join(labels)}")
             validate_svg(svg)
-            with open(path, "w", encoding="utf-8") as f: f.write(svg)
+            asset_write(rel, svg)
             print(f"ok   {rel:38s} {time.time()-t:5.1f}s  {labels[:10]}"); return
         except Exception as e:
             print(f"retry {rel}: {e}"); time.sleep(4 * (attempt + 1))
